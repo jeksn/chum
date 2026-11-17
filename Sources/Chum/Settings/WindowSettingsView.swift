@@ -8,10 +8,15 @@ struct WindowSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Hotkeys") {
+            Section {
                 HotkeyRecorderView("Clipboard History:", name: HotkeyManager.openClipboard)
+                HotkeyRecorderView("Clipboard History Fallback:", name: HotkeyManager.openClipboardFallback)
                 HotkeyRecorderView("Restore Previous Size:", name: HotkeyManager.restore)
                 HotkeyRecorderView("Next Window:", name: HotkeyManager.nextWindow)
+            } header: {
+                Text("Hotkeys")
+            } footer: {
+                Text("The fallback opens the same clipboard history — record it as a plain combo (no ✦). Password fields enable Secure Event Input, which blocks hyper-key hotkeys, while plain shortcuts keep working there.")
             }
 
             Section {

@@ -9,6 +9,12 @@ final class HotkeyManager {
     static let openLauncher = KeyboardShortcuts.Name("openLauncher")
     static let nextWindow = KeyboardShortcuts.Name("nextWindow")
     static let openClipboard = KeyboardShortcuts.Name("openClipboard")
+    /// Plain-combo alternative to the clipboard hotkey. Hyper (✦) combos
+    /// only match because the engine's CGEventTap rewrites Caps+key flags —
+    /// password fields enable Secure Event Input, which starves the tap, so
+    /// ✦ hotkeys die there. This name is matched by Carbon alone and keeps
+    /// firing in those fields.
+    static let openClipboardFallback = KeyboardShortcuts.Name("openClipboardFallback")
     static let openScratchpad = KeyboardShortcuts.Name("openScratchpad")
     static let openTextTransformer = KeyboardShortcuts.Name("openTextTransformer")
     static let openAIChat = KeyboardShortcuts.Name("openAIChat")
@@ -35,6 +41,9 @@ final class HotkeyManager {
             WindowCycler.cycleNext()
         }
         KeyboardShortcuts.onKeyUp(for: Self.openClipboard) {
+            LauncherController.shared.showClipboard()
+        }
+        KeyboardShortcuts.onKeyUp(for: Self.openClipboardFallback) {
             LauncherController.shared.showClipboard()
         }
         KeyboardShortcuts.onKeyUp(for: Self.openScratchpad) {
