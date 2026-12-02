@@ -284,17 +284,6 @@ struct LauncherView: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 20))
                 .focused($isFocused)
-            Button {
-                viewModel.showRecentActivity()
-            } label: {
-                Image(systemName: "arrow.right.to.line")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 22)
-                    .background(Capsule().fill(Color.secondary.opacity(0.15)))
-            }
-            .buttonStyle(.plain)
-            .help("Show tools and recents (Tab or ↓)")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

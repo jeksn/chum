@@ -77,25 +77,20 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Opens the launcher on the bare search bar (nil) or directly on a
-    /// category (tool hotkeys). The category is applied BEFORE the panel is
-    /// sized: the sync resize must measure the final content — sizing the
-    /// reset state first left the panel at bare-search height and the async
-    /// observer pass then raced the signature/frame caches (see
-    /// resizePanelToFit), leaving the panel stuck on a clipped search box.
-    /// The category the launcher showed when it was last closed — a plain
-    /// open (launcher hotkey) returns there instead of the main search.
-    private var lastShownCategory: LauncherViewModel.Category?
-
+    /// Opens the launcher on the tools panel (nil) or directly on a category
+    /// (tool hotkeys). The category is applied BEFORE the panel is sized: the
+    /// sync resize must measure the final content — sizing the reset state
+    /// first left the panel at bare-search height and the async observer pass
+    /// then raced the signature/frame caches (see resizePanelToFit), leaving
+    /// the panel stuck on a clipped search box.
     func show(_ category: LauncherViewModel.Category? = nil) {
         target = WindowManipulator.frontmostWindow()
         viewModel.items = makeItems()
         viewModel.reset()
-        // A tool hotkey passes its category; a plain open restores where
-        // the launcher was left last (main search resets to .all anyway).
-        let targetCategory = category ?? lastShownCategory
-        if let targetCategory, targetCategory != .all {
-            viewModel.selectCategory(targetCategory)
+        // A tool hotkey passes its category; a plain open lands on the tools
+        // panel, which is what `reset()` already selects.
+        if let category, category != .all {
+            viewModel.selectCategory(category)
         }
 
         let panel = ensurePanel()
@@ -152,18 +147,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
         items.append(contentsOf: SnippetStore.shared.validSnippets.map { .snippetEntry($0) })
         items.append(contentsOf: ClipboardStore.shared.items.map { .clipboardEntry($0) })
         items.append(contentsOf: ColorStore.shared.colors.map { .colorEntry($0) })
-        // Text transforms are searchable rows in the main search too — the
-        // user's enabled set in their chosen order, so search and the tool
-        // list stay in sync.
-        items.append(contentsOf: AppSettings.orderedTransforms.map { .transformEntry($0) })
-        items.append(contentsOf: LauncherViewModel.Category.visibleCases.compactMap { category -> LauncherItem? in
-            switch category {
-            case .all, .chum:
-                return nil
-            default:
-                return .categoryEntry(category)
-            }
-        })
+        // Text transforms are not indexed here: they are not a category, so
+        // the tools panel builds its transform rows straight from
+        // `AppSettings.orderedTransforms` (see toolsPanelMatches).
         return items
     }
 
@@ -190,11 +176,6 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func close() {
-        // Only AI Chat reopens where it was left — the ongoing conversation
-        // is the one context worth resuming. Every other category (clipboard
-        // lookups, snippets, scratchpad jots) is a fire-and-forget action:
-        // a fresh open starts on the main search.
-        lastShownCategory = viewModel.selectedCategory == .aiChat ? .aiChat : nil
         panel?.orderOut(nil)
     }
 
@@ -349,6 +330,17 @@ final class LauncherController: NSObject, NSWindowDelegate {
         NotificationCenter.default.post(name: .openSettings, object: nil)
     }
 
+    /// The Shortcuts tool's "Add New Shortcut" row: shortcuts are created
+    /// and recorded in Settings, so this hands off to that tab. Clears any
+    /// pending selection so the tab opens on the plain list rather than
+    /// jumping to whatever the last "Add as Shortcut" handoff selected.
+    func openShortcutsSettings() {
+        close()
+        SettingsWindow.pendingShortcutID = nil
+        SettingsWindow.pendingSection = .shortcuts
+        NotificationCenter.default.post(name: .openSettings, object: nil)
+    }
+
     /// Closes the launcher and opens Settings on the Shortcuts tab with the
     /// given shortcut selected — the "continue in Settings" handoff from
     /// the options modal's Add as Shortcut.
@@ -401,6 +393,10 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 openSnippetsSettings()
                 return
             }
+            if case .addShortcut = action {
+                openShortcutsSettings()
+                return
+            }
             close()
             switch action {
             case .settings:
@@ -409,7 +405,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 UpdateChecker.checkForUpdates()
             case .quit:
                 NSApp.terminate(nil)
-            case .clipboardHistory, .pickColor, .addSnippet:
+            case .clipboardHistory, .pickColor, .addSnippet, .addShortcut:
                 break
             }
         case .clipboardEntry(let item):
@@ -438,8 +434,6 @@ final class LauncherController: NSObject, NSWindowDelegate {
             pasteboard.clearContents()
             pasteboard.setString(value, forType: .string)
             HUD.show("Copied")
-        case .categoryEntry(let category):
-            viewModel.selectCategory(category)
         case .toolEntry(let category, _):
             viewModel.selectCategory(category)
         }
@@ -717,29 +711,11 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
             switch event.keyCode {
             case 48:
-                // Tab opens the unified tools/recents view — same as ↓ and
-                // the search bar's list button — when the search is empty;
-                // otherwise it walks the list like ↓ (Shift+Tab like ↑).
-                if self.viewModel.selectedCategory == .all,
-                   self.viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty,
-                   self.viewModel.filtered.isEmpty {
-                    if !event.modifierFlags.contains(.shift) {
-                        self.viewModel.showRecentActivity()
-                    }
-                    return nil
-                }
+                // Tab walks the list like ↓ (Shift+Tab like ↑).
                 self.viewModel.moveSelection(event.modifierFlags.contains(.shift) ? -1 : 1)
                 return nil
             case 123, 124, 125, 126:
                 if event.keyCode == 125 {
-                    // Down from an empty All search opens the tools/recents
-                    // view instead of doing nothing.
-                    if self.viewModel.selectedCategory == .all,
-                       self.viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty,
-                       self.viewModel.filtered.isEmpty {
-                        self.viewModel.showRecentActivity()
-                        return nil
-                    }
                     self.viewModel.moveSelection(1)
                     return nil
                 }

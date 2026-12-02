@@ -9,6 +9,7 @@ enum LauncherAction: String, CaseIterable, Identifiable {
     case clipboardHistory
     case pickColor
     case addSnippet
+    case addShortcut
     case checkForUpdates
     case quit
 
@@ -20,6 +21,7 @@ enum LauncherAction: String, CaseIterable, Identifiable {
         case .clipboardHistory: return "Clipboard History"
         case .pickColor: return "Pick Color from Screen"
         case .addSnippet: return "Add New Snippet"
+        case .addShortcut: return "Add New Shortcut"
         case .checkForUpdates: return "Check for Updates"
         case .quit: return "Quit Chum"
         }
@@ -31,6 +33,7 @@ enum LauncherAction: String, CaseIterable, Identifiable {
         case .clipboardHistory: return "clipboard"
         case .pickColor: return "eyedropper"
         case .addSnippet: return "plus.square.on.square"
+        case .addShortcut: return "plus.circle"
         case .checkForUpdates: return "arrow.clockwise.circle"
         case .quit: return "power"
         }
@@ -84,7 +87,6 @@ enum LauncherItem: Identifiable {
     case clipboardEntry(ClipboardItem)
     case snippetEntry(Snippet)
     case colorEntry(SavedColor)
-    case categoryEntry(LauncherViewModel.Category)
     case toolEntry(LauncherViewModel.Category, number: Int)
     case transformEntry(TextTransform)
     case calculatorResult(title: String, subtitle: String, valueToCopy: String)
@@ -101,8 +103,6 @@ enum LauncherItem: Identifiable {
             return "snippet.\(snippet.id.uuidString)"
         case .colorEntry(let color):
             return "color.\(color.id.uuidString)"
-        case .categoryEntry(let category):
-            return "category.\(category.rawValue)"
         case .toolEntry(let category, _):
             return "tool.\(category.rawValue)"
         case .transformEntry(let transform):
@@ -128,8 +128,6 @@ enum LauncherItem: Identifiable {
             return snippet.name
         case .colorEntry(let color):
             return color.hex
-        case .categoryEntry(let category):
-            return category.label
         case .toolEntry(let category, _):
             return category.label
         case .transformEntry(let transform):
@@ -143,7 +141,7 @@ enum LauncherItem: Identifiable {
         switch self {
         case .command(_, let name), .appShortcut(_, let name), .installedApp(_, let name):
             return name
-        case .launcherAction, .clipboardEntry, .snippetEntry, .colorEntry, .categoryEntry, .toolEntry, .transformEntry, .calculatorResult:
+        case .launcherAction, .clipboardEntry, .snippetEntry, .colorEntry, .toolEntry, .transformEntry, .calculatorResult:
             return nil
         }
     }
@@ -172,8 +170,6 @@ enum LauncherItem: Identifiable {
             return "text.append"
         case .colorEntry:
             return "eyedropper"
-        case .categoryEntry(let category):
-            return category.icon
         case .toolEntry(let category, _):
             return category.icon
         case .transformEntry:
@@ -191,7 +187,7 @@ enum LauncherItem: Identifiable {
             return LauncherIconCache.clipboardImage(for: item)
         case .colorEntry(let color):
             return LauncherIconCache.colorSwatch(for: color)
-        case .command, .appShortcut, .launcherAction, .snippetEntry, .categoryEntry, .toolEntry, .transformEntry, .calculatorResult:
+        case .command, .appShortcut, .launcherAction, .snippetEntry, .toolEntry, .transformEntry, .calculatorResult:
             return nil
         }
     }
@@ -221,8 +217,6 @@ enum LauncherItem: Identifiable {
             return "Snippets"
         case .colorEntry:
             return "Colors"
-        case .categoryEntry:
-            return "Browse"
         case .toolEntry:
             return "Tools"
         case .transformEntry:
@@ -318,21 +312,12 @@ final class LauncherViewModel: ObservableObject {
             }
         }
 
-        static var visibleCases: [Category] {
-            var cases: [Category] = [.all, .commands, .shortcuts, .applications]
-            if AppSettings.launcherClipboardTab { cases.append(.clipboard) }
-            if AppSettings.launcherSnippetsTab { cases.append(.snippets) }
-            cases.append(.scratchpad)
-            cases.append(.textTransformer)
-            cases.append(.aiChat)
-            cases.append(.colorPicker)
-            cases.append(.chum)
-            return cases
-        }
-
-        /// The tools listed in the unified tools view and addressed by
-        /// Cmd+1..n. Apps is the first entry; the rest follow the settings
-        /// tab toggles.
+        /// The tools listed in the tools panel (the launcher's home view) and
+        /// addressed by Cmd+1..n. Apps is the first entry; the rest follow
+        /// the settings tab toggles. Shortcuts sits just before Chum so the
+        /// existing Cmd numbers keep their muscle memory; Chum is last:
+        /// Settings, Check for Updates, and Quit have no other surface now
+        /// that the launcher has no cross-section search.
         static var toolCases: [Category] {
             var cases: [Category] = [.applications]
             if AppSettings.launcherClipboardTab { cases.append(.clipboard) }
@@ -341,20 +326,27 @@ final class LauncherViewModel: ObservableObject {
             cases.append(.scratchpad)
             cases.append(.textTransformer)
             cases.append(.aiChat)
+            cases.append(.shortcuts)
+            cases.append(.chum)
             return cases
         }
     }
 
-    private static let placeholders = [
-        "What do you want to do?",
-        "Search commands, apps, and more...",
-        "Type to search...",
-        "What's next?",
-        "Search everything...",
-        "What are you looking for?",
-    ]
+    /// The search field's prompt, per category: the launcher has no
+    /// cross-section search, so the field always says what it searches.
+    var placeholder: String {
+        switch selectedCategory {
+        case .all: return "Search tools…"
+        case .commands: return "Search window commands…"
+        case .shortcuts: return "Search shortcuts…"
+        case .applications: return "Search apps…"
+        case .clipboard: return "Search clipboard history…"
+        case .snippets: return "Search snippets…"
+        case .chum: return "Search Chum…"
+        case .scratchpad, .textTransformer, .aiChat, .colorPicker: return ""
+        }
+    }
 
-    @Published var placeholder: String = placeholders[0]
     @Published var selectedCategory: Category = .all {
         didSet { selectedIndex = 0; updateResults() }
     }
@@ -363,7 +355,6 @@ final class LauncherViewModel: ObservableObject {
     }
     @Published var selectedIndex = 0
     @Published var focusToken = UUID()
-    @Published var showsRecentActivity = false
     /// The hovered result row, tracked here (not per-row @State): rows are
     /// reused across section changes under the same identity, where @State
     /// can survive a missed hover-exit and stay stuck highlighted.
@@ -526,14 +517,51 @@ final class LauncherViewModel: ObservableObject {
 
     private func rebuildIndex() {
         hotkeyDisplays.removeAll()
+        // Register hotkey labels for every row the launcher can show. The
+        // on-demand shortcut rows (see `shortcutItems`) are not in `items` —
+        // an `.app` shortcut rides the Applications row instead — and a
+        // shortcut whose app is no longer scanned has no Applications row at
+        // all, so registering them here keeps the Shortcuts tool's hotkey
+        // column a plain dict read.
+        for item in items + shortcutItems() {
+            guard let name = item.hotkeyName,
+                  let display = KeyboardShortcuts.getShortcut(for: name)?.hyperDescription
+            else { continue }
+            hotkeyDisplays[name.rawValue] = display
+        }
         index = items.map { item in
-            let hotkeyDisplay = item.hotkeyName.flatMap {
-                KeyboardShortcuts.getShortcut(for: $0)?.hyperDescription
-            }
-            if let hotkeyDisplay, let name = item.hotkeyName {
-                hotkeyDisplays[name.rawValue] = hotkeyDisplay
-            }
-            let entry = SearchEntry(item: item, section: item.section, hotkeyDisplay: hotkeyDisplay)
+            let entry = SearchEntry(
+                item: item,
+                section: item.section,
+                hotkeyDisplay: item.hotkeyName.flatMap { hotkeyDisplays[$0.rawValue] }
+            )
+            return FuzzyMatch.Indexed(item: entry, text: searchTextWithAlias(item))
+        }
+    }
+
+    /// Every configured shortcut as a launcher row, hotkey name included.
+    ///
+    /// Built on demand rather than read from `index`: `makeItems` folds
+    /// `.app` shortcuts into the Applications rows (so one app doesn't show
+    /// twice there), which means app shortcuts have no `.appShortcut` entry
+    /// in the index. Both representations share the same `KeyboardShortcuts`
+    /// name — hence the same item id — so favourites and usage memory carry
+    /// across them; they never appear in the same list, so the shared id
+    /// never collides on screen.
+    private func shortcutItems() -> [LauncherItem] {
+        AppShortcutStore.shared.validShortcuts.map { shortcut in
+            .appShortcut(shortcut, hotkeyName: HotkeyManager.appJumpName(for: shortcut.id))
+        }
+    }
+
+    /// Indexed entries for a list that isn't `items` — the shortcut rows.
+    private func indexedEntries(for items: [LauncherItem]) -> [FuzzyMatch.Indexed<SearchEntry>] {
+        items.map { item in
+            let entry = SearchEntry(
+                item: item,
+                section: item.section,
+                hotkeyDisplay: item.hotkeyName.flatMap { hotkeyDisplays[$0.rawValue] }
+            )
             return FuzzyMatch.Indexed(item: entry, text: searchTextWithAlias(item))
         }
     }
@@ -547,13 +575,11 @@ final class LauncherViewModel: ObservableObject {
     }
 
     func reset() {
-        placeholder = Self.placeholders.randomElement() ?? Self.placeholders[0]
         selectedCategory = .all
         optionsItemID = nil
         query = ""
         selectedIndex = 0
         focusToken = UUID()
-        showsRecentActivity = false
         favorites = FavoritesStore.shared.ids
     }
 
@@ -664,16 +690,9 @@ final class LauncherViewModel: ObservableObject {
         return transforms[safe: transformSelectedIndex]
     }
 
-    /// Opens the recent-activity view (↓ with an empty query in All):
-    /// favorites first, then the last-used items across everything.
-    func showRecentActivity() {
-        showsRecentActivity = true
-        updateResults()
-    }
-
     func isFavoritable(_ item: LauncherItem) -> Bool {
         switch item {
-        case .calculatorResult, .clipboardEntry, .colorEntry, .categoryEntry, .toolEntry, .transformEntry:
+        case .calculatorResult, .clipboardEntry, .colorEntry, .toolEntry, .transformEntry:
             return false
         default:
             return true
@@ -700,23 +719,48 @@ final class LauncherViewModel: ObservableObject {
         hoveredID = nil
         let trimmed = query.trimmingCharacters(in: .whitespaces)
 
-        if trimmed.isEmpty {
-            if selectedCategory == .all {
-                if showsRecentActivity {
-                    // The unified tools view: only the tool rows. Favorites
-                    // and recent items were tiers here once — they moved to
-                    // their own surfaces, search still finds everything.
-                    let toolItems = Self.toolEntries()
-                    sections = [LauncherSection(title: "Tools", items: toolItems)]
-                    filtered = toolItems
-                } else {
-                    filtered = []
-                    sections = []
-                }
+        // The tools panel is the launcher's home: it lists the tools, and
+        // typing filters that list. There is no cross-section search — every
+        // other category searches its own contents only.
+        if selectedCategory == .all {
+            if trimmed.isEmpty {
+                // The home list proper: the tool rows, in `toolCases` order.
+                sections = Self.makeSections(from: Self.toolEntries())
+                filtered = sections.flatMap { $0.items }
                 return
             }
+
+            var ranked = toolsPanelMatches(trimmed)
+            // Calculations (math, units, currency) live here because the
+            // tools panel is the only free-text surface that isn't scoped to
+            // a category. Parsing is O(query length); the rates autoclosure
+            // only evaluates when the query looks like a currency conversion.
+            if let calc = Calculator.parse(
+                query: trimmed,
+                rates: ExchangeRateStore.shared.currentRates(),
+                baseCurrency: AppSettings.baseCurrency,
+                preferredUnits: AppSettings.preferredUnits
+            ) {
+                ranked.insert(.calculatorResult(
+                    title: calc.display,
+                    subtitle: calc.subtitle,
+                    valueToCopy: calc.clipboardValue
+                ), at: 0)
+            }
+            // One flat section, so the score order survives. `makeSections`
+            // would re-group by `sectionOrder`, whose "Tools" entry outranks
+            // "Applications" — that would put every tool row back above every
+            // app and undo the ranking that just lifted the best-matching app
+            // to the top. A single section also means no headers, which is
+            // what a mixed result list wants.
+            sections = ranked.isEmpty ? [] : [LauncherSection(title: "Results", items: ranked)]
+            filtered = ranked
+            return
+        }
+
+        if trimmed.isEmpty {
             let recent = recentItems(for: selectedCategory)
-            sections = Self.makeSections(from: recent)
+            sections = Self.makeSections(from: recent, order: Self.sectionOrder(for: selectedCategory))
             filtered = sections.flatMap { $0.items }
             return
         }
@@ -725,7 +769,13 @@ final class LauncherViewModel: ObservableObject {
         // fuzzy-score commands, snippets, and clipboard items. Each fuzzy
         // score gets a bounded usage bonus, so the items you actually use
         // most (usage memory) rise above near-equal fuzzy matches.
-        let scoped = index.filter { includesInCategory($0.item) }
+        //
+        // Shortcuts are the exception: their rows are laid out on demand
+        // (see `shortcutItems`), so they are indexed here instead of being
+        // read out of `index`.
+        let scoped = selectedCategory == .shortcuts
+            ? indexedEntries(for: shortcutItems())
+            : index.filter { includesInCategory($0.item) }
         var ranked: [LauncherItem] = FuzzyMatch.rankedIndexed(scoped, query: query) { entry in
             UsageTracker.shared.rankBonus(for: entry.item.id)
         }.map { $0.item.item }
@@ -742,33 +792,66 @@ final class LauncherViewModel: ObservableObject {
             }
         }
 
-        // Calculations (math, units, currency) show above other results in
-        // the All category. Parsing is O(query length); the rates autoclosure
-        // only evaluates when the query looks like a currency conversion.
-        if selectedCategory == .all,
-           let calc = Calculator.parse(
-            query: trimmed,
-            rates: ExchangeRateStore.shared.currentRates(),
-            baseCurrency: AppSettings.baseCurrency,
-            preferredUnits: AppSettings.preferredUnits
-           ) {
-            ranked.insert(.calculatorResult(
-                title: calc.display,
-                subtitle: calc.subtitle,
-                valueToCopy: calc.clipboardValue
-            ), at: 0)
-        }
         sections = Self.makeSections(from: ranked)
         filtered = sections.flatMap { $0.items }
+    }
+
+    /// The tools panel's searchable rows: tool rows, the enabled text
+    /// transforms, the configured shortcuts and every installed app, ranked
+    /// in ONE score sort with the same usage bonus the per-category search
+    /// applies.
+    ///
+    /// Only the tool rows are tools, but the tools panel is the only unscoped
+    /// free-text surface, so it is where typing an app's name has to work —
+    /// and it has to work *first*. The fuzzy score already gets that right:
+    /// "trans" scores Transmit 30 and Text Transformer 26 (the app matches
+    /// contiguously from index 0, the tool matches only the tail of
+    /// "text transformer"), so nothing here needs a type priority. What the
+    /// old row order did instead was bury the app behind the tool regardless
+    /// of score, and re-grouping the ranked list by `sectionOrder` would put
+    /// it straight back.
+    private func toolsPanelMatches(_ query: String) -> [LauncherItem] {
+        // Apps come from the precomputed index, so they cost no string work
+        // per keystroke — and they arrive with their aliases already folded
+        // into the search text.
+        let appEntries = index.filter { $0.item.section == "Applications" }
+        let appIDs = Set(appEntries.map { $0.item.item.id })
+        // An `.app` shortcut shares its `appjump.<uuid>` id with the matching
+        // Applications row (see `shortcutItems`); keep the Applications row,
+        // which carries the app icon. Shortcuts to an app the scanner no
+        // longer lists have no Applications row, so they stay.
+        let homeRows: [LauncherItem] =
+            Self.toolEntries() + shortcutItems().filter { !appIDs.contains($0.id) }
+
+        // Transforms match on their NAME only: their row subtitle is
+        // "Transform the selected text", and searching that too would make a
+        // query like "text" match every one of them.
+        let transformEntries = AppSettings.orderedTransforms.map { transform -> FuzzyMatch.Indexed<SearchEntry> in
+            let item = LauncherItem.transformEntry(transform)
+            return FuzzyMatch.Indexed(
+                item: SearchEntry(item: item, section: item.section, hotkeyDisplay: nil),
+                text: transform.name
+            )
+        }
+
+        let candidates = indexedEntries(for: homeRows) + transformEntries + appEntries
+        return FuzzyMatch.rankedIndexed(candidates, query: query) { entry in
+            UsageTracker.shared.rankBonus(for: entry.item.id)
+        }.map { $0.item.item }
     }
 
     private func includesInCategory(_ entry: SearchEntry) -> Bool {
         switch selectedCategory {
         case .all:
-            return entry.section != "Clipboard" && entry.section != "Snippets" && entry.section != "Colors"
+            // Unreachable: the tools panel never searches `index` — it
+            // filters its own tool rows.
+            return false
         case .commands:
             return entry.section == "Window Commands" || entry.section == "Actions"
         case .shortcuts:
+            // Unreachable via search: the Shortcuts tool scopes over
+            // `shortcutItems()` (its rows aren't in `index`). The mapping
+            // stays so the section is self-describing.
             return entry.section == "Shortcuts"
         case .applications:
             return entry.section == "Applications"
@@ -788,16 +871,29 @@ final class LauncherViewModel: ObservableObject {
         }
     }
 
-    private static let sectionOrder = ["Calculator", "Browse", "Window Commands", "Actions", "Text Transforms", "Shortcuts", "Applications", "Clipboard", "Snippets", "Colors", "Chum"]
+    private static let sectionOrder = ["Calculator", "Tools", "Window Commands", "Actions", "Text Transforms", "Shortcuts", "Applications", "Clipboard", "Snippets", "Colors", "Chum"]
+
+    /// The Color Picker leads with its "Pick Color from Screen" row, so the
+    /// Chum section — where that action lives everywhere else — is hoisted
+    /// above the saved "Colors" rows. Its search results are Colors-only, so
+    /// the hoist never reorders anything but the empty-query list.
+    private static func sectionOrder(for category: Category) -> [String] {
+        guard category == .colorPicker else { return sectionOrder }
+        return ["Chum"] + sectionOrder.filter { $0 != "Chum" }
+    }
 
     private static func makeSections(from items: [LauncherItem]) -> [LauncherSection] {
-        sectionOrder.compactMap { title in
+        makeSections(from: items, order: sectionOrder)
+    }
+
+    private static func makeSections(from items: [LauncherItem], order: [String]) -> [LauncherSection] {
+        order.compactMap { title in
             let sectionItems = items.filter { $0.section == title }
             return sectionItems.isEmpty ? nil : LauncherSection(title: title, items: sectionItems)
         }
     }
 
-    /// The ↓ view: every tool as a compact row, ⌘-numbered in
+    /// The tools panel's rows: every tool as a compact row, ⌘-numbered in
     /// `Category.toolCases` order.
     private static func toolEntries() -> [LauncherItem] {
         Category.toolCases.enumerated().map { index, category in
@@ -828,10 +924,20 @@ final class LauncherViewModel: ObservableObject {
             return [.launcherAction(.addSnippet)]
                 + SnippetStore.shared.validSnippets.map { .snippetEntry($0) }
         case .colorPicker:
-            // The pick action leads the list; saved colors follow, newest
+            // The pick action leads the list (its "Chum" section is hoisted
+            // above "Colors" for this category); saved colors follow, newest
             // first (the store keeps that order).
             return [.launcherAction(.pickColor)]
                 + ColorStore.shared.colors.map { .colorEntry($0) }
+        case .shortcuts:
+            // Every configured shortcut is listed — with or without a hotkey
+            // — so this doubles as the "what have I got?" overview that
+            // otherwise only exists in Settings. Rows are most-used first;
+            // the add row is a `LauncherAction`, so it sits in the "Chum"
+            // section and renders after them (headers are hidden outside the
+            // tools panel, so it reads as a trailing action).
+            return [.launcherAction(.addShortcut)]
+                + sortedByUsage(shortcutItems())
         default:
             break
         }
@@ -840,8 +946,8 @@ final class LauncherViewModel: ObservableObject {
         return sortedByUsage(categoryItems)
     }
 
-    /// Cmd+1..5: open the tool at that position in `toolCases` — the same
-    /// numbers the tool rows in the recents view badge with.
+    /// Cmd+1..n: open the tool at that position in `toolCases` — the same
+    /// numbers the tools panel badges its rows with.
     func selectCategoryByIndex(_ index: Int) {
         let cases = Category.toolCases
         guard index >= 0, index < cases.count else { return }
