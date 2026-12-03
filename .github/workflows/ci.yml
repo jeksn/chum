@@ -1,0 +1,41 @@
+name: CI
+
+# Releases are built/tested by release.yml on v* tags; this keeps `main` and
+# pull requests honest in between.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # SwiftPM resolution is the slow part on a cold runner; the key follows
+      # Package.resolved so a dependency bump invalidates it.
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: Build
+        run: swift build
+
+      # Custom harness (no XCTest on CLT machines — see AGENTS.md).
+      - name: Tests
+        run: swift run ChumTests
