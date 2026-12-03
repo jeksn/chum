@@ -39,6 +39,32 @@ struct TextTransformTests {
             t.check(TextTransform.toggleCase.apply(to: "123 !!") == "123 !!", "non-letters unchanged")
         }
 
+        t.run("TextTransform.clearFormatting") {
+            // Tags go; block-level tags keep the paragraph break.
+            t.check(
+                TextTransform.clearFormatting.apply(to: "<p>Hello <b>world</b></p><p>Second</p>") == "Hello world\n\nSecond",
+                "tags and paragraphs"
+            )
+            t.check(TextTransform.clearFormatting.apply(to: "a<br>b") == "a\nb", "br is a line break")
+            t.check(TextTransform.clearFormatting.apply(to: "<div class=\"x\">hi</div>") == "hi", "attributes ignored")
+
+            // Entities decode, named and numeric.
+            t.check(TextTransform.clearFormatting.apply(to: "a&nbsp;&amp;&nbsp;b") == "a & b", "named entities")
+            t.check(TextTransform.clearFormatting.apply(to: "&#8212; &#x2014;") == "\u{2014} \u{2014}", "numeric entities")
+            t.check(TextTransform.clearFormatting.apply(to: "&amp;lt;") == "&lt;", "amp decodes last")
+
+            // Tabs and runs of spaces collapse; lines are trimmed.
+            t.check(TextTransform.clearFormatting.apply(to: "  one\t\ttwo   three  ") == "one two three", "spaces")
+            t.check(TextTransform.clearFormatting.apply(to: "a\r\nb") == "a\nb", "crlf")
+
+            // Blank-line noise collapses to one; paragraphs survive.
+            t.check(TextTransform.clearFormatting.apply(to: "a\n\n\n\nb") == "a\n\nb", "blank lines")
+
+            // A "<" in prose is not a tag.
+            t.check(TextTransform.clearFormatting.apply(to: "5 < 6 and 7 > 6") == "5 < 6 and 7 > 6", "literal angle brackets")
+            t.check(TextTransform.clearFormatting.apply(to: "") == "", "empty")
+        }
+
         t.run("TextTransform.edgeCases") {
             t.check(TextTransform.camelCase.apply(to: "") == "", "empty")
             t.check(TextTransform.snakeCase.apply(to: "   ") == "", "whitespace only")
