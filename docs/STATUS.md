@@ -72,10 +72,11 @@ encode on every copy** — all on the main thread.
   capture, and paste now declares `.png` instead of mislabelling PNG bytes as
   `.tiff`. Same history after migration: **16.1 MB → 18 KB JSON + 592 KB of PNG
   blobs**, **decode 130 ms → 0.9 ms**.
-  (The migration was also run against this machine's real history while verifying,
-  so the live file is already v2; the pre-migration copy is at
-  `/tmp/clipboard.v1.backup.json`. The old 1.0.1 app still writes v1 on the next
-  copy — the new build migrates again, harmlessly.)
+  (The migration was also run against this machine's real 16 MB history while
+  verifying — the pre-migration copy is at `/tmp/clipboard.v1.backup.json`. The
+  installed 1.0.1 app predates all of this and keeps rewriting the v1 file on its
+  next copy, so the live file may be v1 again at handoff: the new build migrates it
+  on first load, harmlessly. `Scripts/update.sh` is what installs the new build.)
 - `78c319c` — the launcher's **search index builds lazily** (`ensureIndex()`;
   the empty tools panel reads none of it) and the **panel is prewarmed** at
   `applicationDidFinishLaunching` (`LauncherController.prewarm()`), so neither an
