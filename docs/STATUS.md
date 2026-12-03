@@ -1,6 +1,6 @@
 # Chum — project status & handoff
 
-**Last updated:** 2026-12-03 (working tree clean; last change set committed and pushed)
+**Last updated:** 2026-12-03 (working tree clean; two change sets committed this session — see §2)
 **Audience:** whoever picks this up next (any agent/harness). Read this first, then
 `AGENTS.md` — that file is the deep, per-feature reference and the source of truth
 for behavior and gotchas. This file only covers *where things stand right now*.
@@ -12,122 +12,110 @@ for behavior and gotchas. This file only covers *where things stand right now*.
 | | |
 |---|---|
 | Repo | `/Users/jeksn/Dev/projects/chum` (bundle id `com.chum.app`, URL scheme `chum://`) |
-| Branch | `main`, in sync with `origin/main` |
-| Version | latest tag `v1.0.1`; `main` is now **7 commits past it** (`git describe`: `v1.0.1-7-g…`) |
+| Branch | `main` (tracking `origin/main`; commits here are pushed within a minute of being created — treat history as unrewritable) |
+| Version | latest tag `v1.0.1`; `main` is now **12 commits past it** |
 | Stack | Swift 6.2.4 (SwiftPM only, no Xcode project), macOS 26.3, Command Line Tools — **no XCTest** |
 | Build | `swift build` ✅ clean |
-| Tests | `swift run ChumTests` ✅ **180 tests, 180 passed, 0 failed** |
-| Working tree | ✅ **clean** — the launcher restructure, Clear formatting, and docs moves are all committed (see §2) |
-| Installed app | `/Applications/Chum.app` 1.0.1 (built before this change set) was running at handoff. The repo `Chum.app/` is a dev bundle, git-ignored |
-| Docs | Root: `README.md`, `AGENTS.md` (feature reference, in sync with `main`), `CHANGELOG.md`. `docs/`: this file plus `ROADMAP.md`, `GO_TO_MARKET.md`, `MONETIZATION.md`, `MONETIZATION_PLAN.md` |
+| Tests | `swift run ChumTests` ✅ **186 tests, 186 passed, 0 failed** (6 of them new `ClipboardArchive` tests) |
+| Working tree | ✅ **clean** |
+| CI | `.github/workflows/ci.yml` now builds + tests every push to `main` / PR (docs-only skipped); `release.yml` still builds DMGs on `v*` tags |
+| Installed app | `/Applications/Chum.app` 1.0.1 (old binary) was running at handoff — it predates everything below, so a `Scripts/update.sh` is needed to actually try the changes |
+| Docs | Root: `README.md`, `AGENTS.md` (feature reference, in sync with `main`), `CHANGELOG.md`. `docs/`: this file, `ROADMAP.md`, `GO_TO_MARKET.md`, `MONETIZATION.md`, `MONETIZATION_PLAN.md` |
 
 There are no `TODO`/`FIXME` markers in `Sources/`. Open work lives in §5/§6 and
 `docs/ROADMAP.md`.
 
-⚠️ **History is published:** commits made here show up on `origin/main` right after
-they are created (observed — something pushes automatically; treat history as
-unrewritable, no force-pushes).
+---
+
+## 2. What landed in this session (two change sets, all committed)
+
+Both are verified by `swift build` + the unit harness only; **neither has been
+clicked through in a bundled build yet** (see "Verification" at the end of this
+section).
+
+### 2a. Launcher restructure + content changes
+
+- `d94c636` — **the tools panel is the home surface**: a plain open always lands
+  there, every category searches only its own contents, and the prompt is
+  per-category (`LauncherViewModel.placeholder`). The home search keeps a broad
+  list (`toolsPanelMatches`): tools + enabled text transforms + shortcuts + every
+  installed app + calculator, one flat score-ordered section (no type priority,
+  alphabetical tie-break; aliases are the manual override). `lastShownCategory`,
+  `categoryEntry`, `showsRecentActivity`, the search bar's list button, and
+  Tab/↓-opens-recents are gone. `Shortcuts` became a real tool
+  (`shortcutItems()`, led by an `addShortcut` row that opens Settings), and `Chum`
+  joined `toolCases` so Settings / Check for Updates / Quit keep a surface.
+- `4a55a21` — **Text Transformer: Clear formatting** (`TextTransform.clearFormatting`,
+  first in the enum): strips HTML tags + entities, tabs, space runs, and stacked
+  blank lines, keeps paragraphs; hand-rolled scanners, no regex.
+- `d94c636` (same commit) — Color Picker's "Pick Color from Screen" leads the
+  list via `sectionOrder(for:)`, which hoists its "Chum" section above "Colors".
+- `e2a1aee` — docs: `STATUS.md`, `ROADMAP.md` + monetization/GTM notes moved to
+  `docs/`, `CHANGELOG` "Unreleased", README + AGENTS sync, and the stale "⌘P notes
+  list" copy removed from the Scratchpad settings footer / `NotesStore` comment.
+
+### 2b. Responsiveness + UI polish pass (measured)
+
+Motivated by a measurement of the live `clipboard.json`: **16.1 MB for 100 items**
+(6 screenshots base64'd into the JSON), **130 ms to decode at launch**, **38 ms to
+encode on every copy** — all on the main thread.
+
+- `fdf0857` — clipboard saves are **debounced (0.4 s) and encoded/written on a
+  serial utility queue**; `applicationWillTerminate` flushes the pending snapshot.
+  Dropped `.prettyPrinted/.sortedKeys` (the file is machine-only; ~25% of the
+  encode time).
+- `3d7d986` — **images are PNG blob files**, not base64 in the JSON:
+  `~/Library/Application Support/Chum/Clipboard/<uuid>.png`, JSON is metadata only.
+  `ClipboardItem` moved to Core so `ClipboardArchive` (v2 writer, v1 inline reader,
+  version probe) is testable. One-time migration on load transcodes TIFF → PNG and
+  rewrites the file; orphan blobs are GC'd on save. Screenshots are PNG-encoded at
+  capture, and paste now declares `.png` instead of mislabelling PNG bytes as
+  `.tiff`. Same history after migration: **16.1 MB → 18 KB JSON + 592 KB of PNG
+  blobs**, **decode 130 ms → 0.9 ms**.
+  (The migration was also run against this machine's real history while verifying,
+  so the live file is already v2; the pre-migration copy is at
+  `/tmp/clipboard.v1.backup.json`. The old 1.0.1 app still writes v1 on the next
+  copy — the new build migrates again, harmlessly.)
+- `78c319c` — the launcher's **search index builds lazily** (`ensureIndex()`;
+  the empty tools panel reads none of it) and the **panel is prewarmed** at
+  `applicationDidFinishLaunching` (`LauncherController.prewarm()`), so neither an
+  open nor the first hotkey press pays for ~500 rows of search text or the
+  `NSHostingView` graph. Hotkey labels stay eager.
+- `717b37d` — **tool rows show the tool's own hotkey** next to the ⌘-number badge
+  (`HotkeyManager.toolHotkeyName(for:)`), where it was previously discoverable
+  only in Settings.
+- `939b408` — **empty states** for empty list categories (`emptyStateMessage`), and
+  the tools-panel prompt now reads "Search tools, apps, and more…".
+- `9c5b89e` — **CI on push/PR** (build + tests), docs-only changes skipped.
+
+### Verification status
+
+- ✅ `swift build`, `swift run ChumTests` (186/186), CI YAML parses.
+- ✅ Clipboard archive + migration verified against the real history (numbers above)
+  and by 6 new unit tests (legacy inline decode, v2 round-trip with blob lookup,
+  no-inline-bytes, missing blob, GC keep set, garbage data).
+- ❌ **Not smoke-tested in a bundled app.** Worth walking before release:
+  `Scripts/dev.sh`, then — plain hotkey lands on the tools panel with tool hotkeys
+  shown; ⌘1..n mapping; typing finds apps/transforms/shortcuts; per-category search
+  is scoped; Color Picker's first row is the eyedropper; Shortcuts → "Add New
+  Shortcut" opens Settings; empty Clipboard shows the empty state; panel heights
+  and animations after the lazy-index change; **copy an image, quit, relaunch** and
+  confirm the image is still in the history (blob write + flush path).
+  Note `Scripts/dev.sh` kills any running `Chum` (including the `/Applications`
+  copy) and relaunches the repo bundle's binary via `nohup`.
 
 ---
 
-## 2. The change set that just landed
+## 3. Recent history (last 8 commits)
 
-Three commits, all green on `swift build` + `swift run ChumTests`, and changelogged
-under `## Unreleased` in `CHANGELOG.md`.
-
-| Commit | Subject |
-|---|---|
-| `d94c636` | Launcher: the tools panel is the home surface, no cross-section search |
-| `4a55a21` | Text Transformer: Clear formatting transform |
-| (docs) | Docs moves + `CHANGELOG` entry + `AGENTS.md`/`README.md` sync + this file |
-
-⚠️ **Not manually smoke-tested.** The launcher restructure is verified by the build
-and the unit tests only — nobody has clicked through a packaged/dev build yet. Do
-this before talking about it publicly: `Scripts/dev.sh`, then check — plain hotkey
-lands on the tools panel; ⌘1..n mapping and row badges; typing finds apps,
-transforms, shortcuts; each tool's search is scoped; Color Picker's first row is
-the eyedropper; Shortcuts tool → "Add New Shortcut" opens Settings → Shortcuts;
-Esc steps tool → tools panel → close; panel heights/animations still right (see the
-resize invariants in `AGENTS.md` — the change touches category switching).
-Note `Scripts/dev.sh` kills any running `Chum` (including the `/Applications` copy)
-and relaunches the repo bundle's binary from `nohup`.
-
-One blemish: the `ROADMAP.md → docs/ROADMAP.md` rename was already staged when the
-launcher commit was made, so it rides inside `d94c636`. Harmless, and not worth a
-history rewrite now that the commits are on `origin`.
-
-### 2a. Launcher restructure — the tools panel is now the home surface
-
-This is the big one; it rewrites the launcher's navigation model.
-
-- **`Category.all` is the tools panel.** A plain launcher open lands there (no
-  remembered category at all — `LauncherController.lastShownCategory` was deleted;
-  previously only AI Chat was remembered).
-- **No cross-section "search everything" search.** Each category searches only its
-  own contents (`includesInCategory`), and the search prompt is per-category
-  (`LauncherViewModel.placeholder`, replacing the random placeholder rotation).
-- **The home search** (`LauncherViewModel.toolsPanelMatches`) searches tool rows +
-  enabled text transforms (name only, never the subtitle) + configured shortcuts +
-  **every installed app** + the calculator result. Results are one flat
-  score-ordered list in a single section, so `sectionOrder` can't re-sort them and
-  no headers render.
-- **`Shortcuts` is now a real tool** (`Category.shortcuts`, appended just before
-  Chum in `toolCases` so existing ⌘-numbers keep their muscle memory). Rows come
-  from `shortcutItems()` (built on demand — app shortcuts are folded into
-  Applications rows in `makeItems`, so they have no `.appShortcut` index entry) and
-  the list is led by an `addShortcut` action that hands off to
-  `LauncherController.openShortcutsSettings()`.
-- **Chum tool is now the only surface** for Settings / Check for Updates / Quit.
-- Removed: `LauncherItem.categoryEntry` (the "Browse" rows), `visibleCases`,
-  `showsRecentActivity` / `showRecentActivity()`, the search bar's
-  "show tools and recents" list button, and the Tab/↓-opens-recents shortcut
-  (Tab and arrows now just walk the list).
-- Result-list ranking deliberately has **no type priority** — a better fuzzy score
-  wins (so "trans" → Transmit app over Text Transformer), with an alphabetical
-  tie-break. Aliases are the manual override. An exact alias match still ranks
-  first, but now inside the item's own category.
-- **`AGENTS.md` describes this** (new "Launcher tools panel (the home view)" and
-  "Shortcuts tool" notes, updated calculator/aliases/text transformer notes), and
-  `README.md` was updated to match (tools panel home, ⌘1..n, scoped search, new
-  tool bullets).
-
-### 2b. Text Transformer: new "Clear formatting" transform
-
-- `TextTransform.clearFormatting` (first in the enum, so it's the first row in the
-  tool) strips HTML tags + entities, tabs, runs of spaces, and stacked blank lines,
-  keeping line/paragraph structure. Hand-rolled tag/entity scanners, no regex; a
-  literal `<` in prose (`5 < 6`) survives.
-- 11 new assertions in `Tests/ChumTests/TextTransformTests.swift`
-  (`TextTransform.clearFormatting`).
-
-### 2c. Color Picker: "Pick Color from Screen" leads the list
-
-- `recentItems(for: .colorPicker)` already prepends the pick row, but
-  `makeSections` re-grouped by `sectionOrder` ("Colors" before "Chum"), so the
-  action rendered last. `updateResults`' empty-query branch now passes a
-  per-category order: `LauncherViewModel.sectionOrder(for:)` hoists `"Chum"` to the
-  top for `.colorPicker` only. Search in that category is Colors-only, so the
-  hoist affects nothing else.
-- `makeSections(from:order:)` is the new primitive; the old signature forwards to it.
-- This rode in the launcher commit (`d94c636`).
-
----
-
-## 3. Recent history (last 6 commits)
-
-- `4a55a21` — Text Transformer: **Clear formatting** transform (+ tests).
-- `d94c636` — Launcher: tools panel is the home surface, no cross-section search,
-  Shortcuts tool, Color Picker pick-row ordering (+ the ROADMAP move).
-- `621ef0d` — Clipboard: second plain recorder ("Clipboard History Fallback") for
-  hyper combos that die in Secure Event Input.
-- `b9e5f69` — Text transforms became searchable rows in the launcher (the
-  `applyTransformDirectly` path).
-- `de3cee9` — Snippet expander/hyper reliability: Chromium-family paste set,
-  cold-AX-tree probe budget, hyper tap re-arm state reset.
-- `636940d` — Usage memory (`UsageScore`, decayed frequency) drives empty-list
-  ordering + a bounded fuzzy bonus.
-
----
+- `9c5b89e` — CI on push/PR.
+- `939b408` — empty states + honest tools-panel prompt.
+- `717b37d` — tool hotkeys on tools-panel rows.
+- `78c319c` — lazy search index + panel prewarm.
+- `3d7d986` — clipboard images as PNG blobs (v2 archive + migration).
+- `fdf0857` — clipboard saves off the main thread, compact.
+- `e2a1aee` — docs/STATUS, docs folder, README + AGENTS sync.
+- `4a55a21` / `d94c636` — Clear formatting; tools panel as launcher home.
 
 ## 4. Architecture in one screen (details: `AGENTS.md`)
 
@@ -147,8 +135,9 @@ This is the big one; it rewrites the launcher's navigation model.
 ### Runtime data (user-visible state; safe to inspect, don't delete casually)
 
 `~/Library/Application Support/Chum/` — `commands.json`, `appShortcuts.json`,
-`clipboard.json`, `snippets.json`, `notes.json`, `chats.json`, `colors.json`,
-`rates.json`, `aikey` (mode 600). Plus `UserDefaults` (bundle `com.chum.app`):
+`clipboard.json` (metadata only), `Clipboard/<uuid>.png` (image blobs),
+`snippets.json`, `notes.json`, `chats.json`, `colors.json`, `rates.json`,
+`aikey` (mode 600). Plus `UserDefaults` (bundle `com.chum.app`):
 hotkeys (KeyboardShortcuts), favorites, aliases, usage log, UI prefs
 (`launcherSlightTransparencyKey`, `baseCurrencyKey`, `preferredUnitsKey`,
 `transformOrderKey`, `transformDisabledKey`, `hyperKeyEnabledKey`,
@@ -187,6 +176,12 @@ Permissions: **Accessibility** (window control, AX snippet tiers, transformers) 
 - **Packaged-app `Bundle.module` patch**: `package_app.sh` rewrites the baked
   absolute resource path to `/Applications/Chum.app/Contents/Resources/<bundle>`
   with same-length slashes. Touching that logic breaks every hotkey Recorder.
+- **Never put clipboard image bytes back into `clipboard.json`** — the archive is
+  metadata-only on purpose (base64 images made the file 16 MB and cost 130 ms to
+  decode). Images are `Clipboard/<uuid>.png` blobs owned by
+  `ClipboardArchive`; a v1 file is migrated on load, and the version probe in
+  `ClipboardArchive.decode` is what stops a v1 payload being read as v2 and losing
+  every image.
 
 ### Experiments already tried and reverted — don't re-introduce
 
@@ -219,6 +214,8 @@ Known small cleanups:
 - The `## Unreleased` changelog section should become `v1.1.0` (or whatever tag) at
   release time; the launcher restructure is user-facing enough to warrant a minor
   bump.
+- Nothing in this change set needs a data migration beyond the clipboard one (which
+  runs itself on first load of a v1 `clipboard.json`).
 
 ### Environment note (unrelated to Chum — explains stray "error" dialogs)
 

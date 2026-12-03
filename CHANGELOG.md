@@ -7,6 +7,10 @@
 - **Text Transformer: Clear formatting** — strips HTML tags and entities, tabs, runs of spaces, and stacked blank lines from copied text while keeping its paragraph structure
 - **Color Picker**: "Pick Color from Screen" now leads the list instead of sorting below the saved colors
 - Tab and ↓/↑ walk the result list (they no longer open a separate recents view), and the search bar's list button is gone — the tools panel already is that view
+- **Tools panel rows show each tool's own hotkey** next to the ⌘-number badge, so Clipboard/Scratchpad/Color Picker/Text Transformer/AI Chat shortcuts are discoverable without opening Settings
+- **Empty lists say what belongs there** — opening Clipboard with no history is no longer just a bare search bar
+- **Clipboard history is much lighter**: screenshots are stored as PNG files beside the history instead of base64 inside it (a few screenshots used to make the file ~16 MB, now kilobytes), so launch no longer spends a beat decoding it and copying never stalls the UI to re-encode it
+- **Faster launcher**: the search index builds on first use instead of on every open, and the panel is prewarmed at launch so the first hotkey press is as quick as the rest
 
 ## v1.0.1 — Reliability, aliases, blue (Oct 30, 2026)
 
