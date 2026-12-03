@@ -77,6 +77,13 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Builds the panel — `NSHostingView` plus the whole SwiftUI graph —
+    /// without showing it. First-open latency is otherwise paid inside the
+    /// first `show()`, i.e. on the first hotkey press after launch.
+    func prewarm() {
+        _ = ensurePanel()
+    }
+
     /// Opens the launcher on the tools panel (nil) or directly on a category
     /// (tool hotkeys). The category is applied BEFORE the panel is sized: the
     /// sync resize must measure the final content — sizing the reset state

@@ -498,16 +498,39 @@ final class LauncherViewModel: ObservableObject {
     @Published private(set) var favorites: Set<String> = FavoritesStore.shared.ids
 
     @Published var items: [LauncherItem] = [] {
-        didSet { rebuildIndex(); updateResults() }
+        didSet {
+            // Hotkey labels are cheap (only hotkey-carrying rows) and every
+            // list needs them; the search index is not — see `ensureIndex`.
+            rebuildHotkeyDisplays()
+            indexIsDirty = true
+            updateResults()
+        }
     }
 
     /// Precomputed search index: item list → search text, lowercased matching
     /// buffer, section, and resolved hotkey label, all computed once per
-    /// item-list rebuild (every panel open) instead of per keystroke.
+    /// item-list rebuild instead of per keystroke.
+    ///
+    /// Built lazily on first use: the launcher opens on the tools panel,
+    /// which lists tool rows (and, while the query is empty, reads no index
+    /// at all), so an open never pays for ~500 rows of search text.
     private var index: [FuzzyMatch.Indexed<SearchEntry>] = []
+    private var indexIsDirty = true
 
-    /// Hotkey display strings keyed by `LauncherItem.id` (which is the
-    /// `KeyboardShortcuts.Name` for hotkey-carrying items).
+    private func ensureIndex() {
+        guard indexIsDirty else { return }
+        indexIsDirty = false
+        index = items.map { item in
+            let entry = SearchEntry(
+                item: item,
+                section: item.section,
+                hotkeyDisplay: item.hotkeyName.flatMap { hotkeyDisplays[$0.rawValue] }
+            )
+            return FuzzyMatch.Indexed(item: entry, text: searchTextWithAlias(item))
+        }
+    }
+
+    /// Hotkey display strings keyed by `KeyboardShortcuts.Name.rawValue`.
     private var hotkeyDisplays: [String: String] = [:]
 
     func hotkeyDisplay(for item: LauncherItem) -> String? {
@@ -515,7 +538,7 @@ final class LauncherViewModel: ObservableObject {
         return hotkeyDisplays[name.rawValue]
     }
 
-    private func rebuildIndex() {
+    private func rebuildHotkeyDisplays() {
         hotkeyDisplays.removeAll()
         // Register hotkey labels for every row the launcher can show. The
         // on-demand shortcut rows (see `shortcutItems`) are not in `items` —
@@ -528,14 +551,6 @@ final class LauncherViewModel: ObservableObject {
                   let display = KeyboardShortcuts.getShortcut(for: name)?.hyperDescription
             else { continue }
             hotkeyDisplays[name.rawValue] = display
-        }
-        index = items.map { item in
-            let entry = SearchEntry(
-                item: item,
-                section: item.section,
-                hotkeyDisplay: item.hotkeyName.flatMap { hotkeyDisplays[$0.rawValue] }
-            )
-            return FuzzyMatch.Indexed(item: entry, text: searchTextWithAlias(item))
         }
     }
 
@@ -773,6 +788,7 @@ final class LauncherViewModel: ObservableObject {
         // Shortcuts are the exception: their rows are laid out on demand
         // (see `shortcutItems`), so they are indexed here instead of being
         // read out of `index`.
+        ensureIndex()
         let scoped = selectedCategory == .shortcuts
             ? indexedEntries(for: shortcutItems())
             : index.filter { includesInCategory($0.item) }
@@ -814,6 +830,7 @@ final class LauncherViewModel: ObservableObject {
         // Apps come from the precomputed index, so they cost no string work
         // per keystroke — and they arrive with their aliases already folded
         // into the search text.
+        ensureIndex()
         let appEntries = index.filter { $0.item.section == "Applications" }
         let appIDs = Set(appEntries.map { $0.item.item.id })
         // An `.app` shortcut shares its `appjump.<uuid>` id with the matching
@@ -942,6 +959,7 @@ final class LauncherViewModel: ObservableObject {
             break
         }
 
+        ensureIndex()
         let categoryItems = index.filter { includesInCategory($0.item) }.map(\.item.item)
         return sortedByUsage(categoryItems)
     }

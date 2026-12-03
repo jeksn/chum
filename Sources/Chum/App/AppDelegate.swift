@@ -23,6 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if AppSettings.autoCheckUpdates {
             UpdateChecker.checkForUpdatesOnLaunch()
         }
+
+        // Build the launcher panel while nothing is waiting on it: otherwise
+        // the first hotkey press pays for the hosting view and the whole
+        // SwiftUI graph.
+        DispatchQueue.main.async {
+            LauncherController.shared.prewarm()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
