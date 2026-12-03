@@ -88,13 +88,15 @@ encode on every copy** — all on the main thread.
 - `939b408` — **empty states** for empty list categories (`emptyStateMessage`), and
   the tools-panel prompt now reads "Search tools, apps, and more…".
 - `9c5b89e` — **CI on push/PR** (build + tests), docs-only changes skipped.
-- `7636348` — **one animation clock for the panel size**: the content reports its
-  laid-out size (including every frame of the 0.2 s category-switch animation) and
-  the window follows it (`contentSizeDidChange`), replacing the separate
-  `NSAnimationContext` window animation + `LayoutSignature` re-measure passes. This
-  is the fix for the rough/glitchy jump into Scratchpad / AI Chat (window lagging
-  the material, clipped corners, shadow trailing, eased resize restarting from a
-  mid-flight frame).
+- `7636348` + `e13b40f` — **one animation clock for the panel size**: the content
+  reports its (category-tagged) ideal height and its animated frame; the controller
+  animates `viewModel.panelHeight` for large jumps and the window follows the
+  animated frame (`contentSizeDidChange`). Replaces the separate
+  `NSAnimationContext` window animation + `LayoutSignature` re-measure passes — the
+  fix for the rough/glitchy jump into Scratchpad / AI Chat (window lagging the
+  material, clipped corners, shadow trailing, eased resize restarting from a
+  mid-flight frame, and height jumping while the width eased). Not yet re-tested
+  visually.
 
 ### Verification status
 
@@ -116,7 +118,7 @@ encode on every copy** — all on the main thread.
 
 ## 3. Recent history (last 8 commits)
 
-- `7636348` — single-clock panel sizing (smooth tool switches).
+- `e13b40f` / `7636348` — single-clock panel sizing (smooth tool switches).
 - `9c5b89e` — CI on push/PR.
 - `939b408` — empty states + honest tools-panel prompt.
 - `717b37d` — tool hotkeys on tools-panel rows.

@@ -11,7 +11,7 @@
 - **Empty lists say what belongs there** — opening Clipboard with no history is no longer just a bare search bar
 - **Clipboard history is much lighter**: screenshots are stored as PNG files beside the history instead of base64 inside it (a few screenshots used to make the file ~16 MB, now kilobytes), so launch no longer spends a beat decoding it and copying never stalls the UI to re-encode it
 - **Faster launcher**: the search index builds on first use instead of on every open, and the panel is prewarmed at launch so the first hotkey press is as quick as the rest
-- **Smoother switch into Scratchpad, AI Chat, and the other tools**: the panel window now follows the content's animated size instead of running a second animation of its own, so the material no longer lags behind, clips its own corners, or nudges the shadow mid-transition
+- **Smoother switch into Scratchpad, AI Chat, and the other tools**: the panel's width and height now animate together in the content, with the window following each frame — previously the width eased, the height jumped, and the window animated on a third clock, so the material lagged, clipped its own corners, and dragged its shadow mid-transition
 
 ## v1.0.1 — Reliability, aliases, blue (Oct 30, 2026)
 
