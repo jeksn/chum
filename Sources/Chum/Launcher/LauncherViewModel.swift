@@ -370,6 +370,13 @@ final class LauncherViewModel: ObservableObject {
         }
     }
 
+    /// The panel's content height. The view measures its own ideal height
+    /// (tagged with the category it belongs to) and the controller animates
+    /// this to it, so the panel height — like the width — moves on SwiftUI's
+    /// clock; the window follows the frame. `nil` means "use the content's own
+    /// height", which is what a fresh open wants (no animation).
+    @Published var panelHeight: CGFloat?
+
     @Published var selectedCategory: Category = .all {
         didSet { selectedIndex = 0; updateResults() }
     }

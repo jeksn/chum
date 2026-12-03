@@ -20,6 +20,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private var aliasesUpdateObserver: NSObjectProtocol?
     private var lastTargetFrame: NSRect?
     private var applyingContentSize = false
+    /// The content's last reported ideal size, tagged with its category.
+    private var lastIntrinsic: LauncherIntrinsicSize?
     /// The content's last reported laid-out size. The window follows it on
     /// every change (see `contentSizeDidChange`), so the panel's size and the
     /// material's size are the same number by construction.
@@ -71,6 +73,12 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// state first left the panel at bare-search height until the content's
     /// geometry caught up.
     func show(_ category: LauncherViewModel.Category? = nil) {
+        // A fresh open derives the height from the content again; a switch
+        // while the panel is already up keeps the current height so the new
+        // category can animate to its own.
+        if panel?.isVisible != true {
+            viewModel.panelHeight = nil
+        }
         target = WindowManipulator.frontmostWindow()
         viewModel.items = makeItems()
         viewModel.reset()
@@ -459,20 +467,47 @@ final class LauncherController: NSObject, NSWindowDelegate {
         resizeCancellable = viewModel.objectWillChange.sink { [weak self] _ in
             // The options modal is an overlay: it doesn't change the content
             // size, but a short results list still has to grow to the modal's
-            // minimum. Re-apply the last known size (no measurement — the
-            // content itself drives every other resize through
-            // `contentSizeDidChange`).
+            // minimum. Re-derive from the last intrinsic measurement (no new
+            // measurement — the content itself drives every other resize).
             guard let self else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                if let size = self.lastContentSize {
-                    self.applyContentSize(size)
+                if let report = self.lastIntrinsic {
+                    self.setPanelHeight(self.clampContentHeight(report.size.height))
                 } else {
-                    // Safety net for the very first frame, before the content
-                    // has reported a size: measure once (hidden/open path).
                     self.measureAndFit()
                 }
             }
+        }
+    }
+
+    /// The content's ideal size (tagged with the category it was rendered
+    /// for). Reports for the outgoing category are ignored: SwiftUI applies a
+    /// switch a turn later, and animating to that stale height first is what
+    /// made the panel resize twice.
+    func contentIntrinsicSizeDidChange(_ report: LauncherIntrinsicSize) {
+        guard report.category == viewModel.selectedCategory else { return }
+        lastIntrinsic = report
+        setPanelHeight(clampContentHeight(report.size.height))
+    }
+
+    /// Panel height changes snap, except for large jumps (mode switches, the
+    /// expanded chat, the options modal) which ease — running a 0.2s
+    /// animation for every result row would make typing feel laggy.
+    private func setPanelHeight(_ height: CGFloat) {
+        guard let current = viewModel.panelHeight else {
+            viewModel.panelHeight = height
+            return
+        }
+        // Never re-assign an unchanged value: `panelHeight` is @Published and
+        // the observer below runs on every change, which would spin.
+        guard abs(current - height) > 0.5 else { return }
+        if abs(current - height) > 60 {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                viewModel.panelHeight = height
+            }
+        } else {
+            viewModel.panelHeight = height
         }
     }
 

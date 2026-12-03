@@ -98,10 +98,38 @@ struct LauncherView: View {
                 : nil,
             alignment: .top
         )
+        // Keep the root at its ideal height instead of filling the window:
+        // the content is authoritative for the panel's size, and a flexible
+        // root would just echo the window's height back out (the panel would
+        // never grow or shrink). The window clips the content while it
+        // catches up, which is a frame at most.
+        .fixedSize(horizontal: false, vertical: true)
+        // Report the ideal size (tagged with the category it was rendered
+        // for) so the controller can animate the panel height — and ignore a
+        // report that still belongs to the outgoing content.
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: LauncherIntrinsicSizeKey.self,
+                    value: LauncherIntrinsicSize(
+                        category: viewModel.selectedCategory,
+                        size: proxy.size
+                    )
+                )
+            }
+        )
+        .onPreferenceChange(LauncherIntrinsicSizeKey.self) { report in
+            guard report.size.width > 0, report.size.height > 0 else { return }
+            LauncherController.shared.contentIntrinsicSizeDidChange(report)
+        }
+        // The panel height the controller animates to. `nil` means "use the
+        // content's ideal height" (the first frame of an open).
+        .frame(height: viewModel.panelHeight, alignment: .top)
+        .clipped()
         .animation(.easeInOut(duration: 0.2), value: viewModel.selectedCategory)
-        // Report the laid-out content size (including every frame of the
-        // category-switch animation) so the panel window tracks it. The window
-        // never animates on its own clock: one motion, no clipping.
+        // Report the animated frame (every intermediate frame included) so the
+        // window tracks it. The window never animates on its own clock: one
+        // motion, no clipping.
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(key: LauncherContentSizeKey.self, value: proxy.size)
@@ -875,9 +903,24 @@ struct LauncherView: View {
     }
 }
 
-/// The launcher content's laid-out size, forwarded to `LauncherController`
-/// so the panel window follows it (`contentSizeDidChange`) instead of
-/// animating a frame of its own.
+/// The content's ideal size plus the category it was rendered for: the
+/// controller animates the panel height from this, and ignores a report that
+/// belongs to the outgoing category (SwiftUI applies the switch a turn later).
+struct LauncherIntrinsicSize: Equatable {
+    let category: LauncherViewModel.Category
+    let size: CGSize
+}
+
+struct LauncherIntrinsicSizeKey: PreferenceKey {
+    static let defaultValue = LauncherIntrinsicSize(category: .all, size: .zero)
+    static func reduce(value: inout LauncherIntrinsicSize, nextValue: () -> LauncherIntrinsicSize) {
+        value = nextValue()
+    }
+}
+
+/// The launcher content's laid-out (animated) size, forwarded to
+/// `LauncherController` so the panel window follows it
+/// (`contentSizeDidChange`) instead of animating a frame of its own.
 struct LauncherContentSizeKey: PreferenceKey {
     static let defaultValue: CGSize = .zero
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
