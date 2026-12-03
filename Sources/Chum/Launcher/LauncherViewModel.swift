@@ -538,6 +538,14 @@ final class LauncherViewModel: ObservableObject {
         return hotkeyDisplays[name.rawValue]
     }
 
+    /// The global hotkey recorded for a tool, rendered on its tools-panel row
+    /// next to the ⌘-number badge. Read live rather than cached: the panel is
+    /// rebuilt on open, and the recorder shows the current value either way.
+    func toolHotkeyDisplay(for category: Category) -> String? {
+        guard let name = HotkeyManager.toolHotkeyName(for: category) else { return nil }
+        return KeyboardShortcuts.getShortcut(for: name)?.hyperDescription
+    }
+
     private func rebuildHotkeyDisplays() {
         hotkeyDisplays.removeAll()
         // Register hotkey labels for every row the launcher can show. The

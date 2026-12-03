@@ -109,4 +109,18 @@ final class HotkeyManager {
     static func appJumpName(for id: UUID) -> KeyboardShortcuts.Name {
         KeyboardShortcuts.Name("appjump.\(id.uuidString)")
     }
+
+    /// The global hotkey a tool has of its own, if any. Apps, Commands,
+    /// Shortcuts, Snippets, and Chum are reached through the launcher hotkey
+    /// plus ⌘-numbers, so they return nil and their rows show no hotkey.
+    static func toolHotkeyName(for category: LauncherViewModel.Category) -> KeyboardShortcuts.Name? {
+        switch category {
+        case .clipboard: return openClipboard
+        case .scratchpad: return openScratchpad
+        case .textTransformer: return openTextTransformer
+        case .aiChat: return openAIChat
+        case .colorPicker: return openColorPicker
+        case .all, .commands, .shortcuts, .applications, .snippets, .chum: return nil
+        }
+    }
 }

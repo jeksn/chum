@@ -1096,6 +1096,14 @@ struct LauncherRowView: View {
         viewModel.hotkeyDisplay(for: item)
     }
 
+    /// A tool's own global hotkey (Scratchpad, Clipboard, …). Tool rows carry
+    /// no `hotkeyName` — their hotkeys belong to the tool, not the row — so
+    /// the tools panel is where the shortcut is discoverable.
+    private var toolHotkeyDisplay: String? {
+        guard case .toolEntry(let category, _) = item else { return nil }
+        return viewModel.toolHotkeyDisplay(for: category)
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             if let nsImage = item.iconImage {
@@ -1137,7 +1145,7 @@ struct LauncherRowView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
-            if let hotkeyDisplay {
+            if let hotkeyDisplay = hotkeyDisplay ?? toolHotkeyDisplay {
                 Text(hotkeyDisplay)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
