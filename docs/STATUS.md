@@ -13,7 +13,7 @@ for behavior and gotchas. This file only covers *where things stand right now*.
 |---|---|
 | Repo | `/Users/jeksn/Dev/projects/chum` (bundle id `com.chum.app`, URL scheme `chum://`) |
 | Branch | `main` (tracking `origin/main`; commits here are pushed within a minute of being created — treat history as unrewritable) |
-| Version | latest tag `v1.0.1`; `main` is now **16 commits past it** |
+| Version | latest tag `v1.0.1`; `main` is well past it (run `git describe --tags`) |
 | Stack | Swift 6.2.4 (SwiftPM only, no Xcode project), macOS 26.3, Command Line Tools — **no XCTest** |
 | Build | `swift build` ✅ clean |
 | Tests | `swift run ChumTests` ✅ **186 tests, 186 passed, 0 failed** (6 of them new `ClipboardArchive` tests) |
