@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The launcher's tools panel is its home.** Opening the launcher always lands on the tools panel, and there is no cross-section search anymore: every tool (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum) searches only its own contents, and its search field says which. Typing in the tools panel still finds what you want — the tools, your enabled text transforms, your shortcuts, every installed app, and calculator results — ranked in one list by match quality, with aliases still ranking first on an exact hit
+- **New Shortcuts tool**: browse your shortcuts from the launcher (previously hotkey-only), most-used first, with "Add New Shortcut" handing off to Settings → Shortcuts
+- **Text Transformer: Clear formatting** — strips HTML tags and entities, tabs, runs of spaces, and stacked blank lines from copied text while keeping its paragraph structure
+- **Color Picker**: "Pick Color from Screen" now leads the list instead of sorting below the saved colors
+- Tab and ↓/↑ walk the result list (they no longer open a separate recents view), and the search bar's list button is gone — the tools panel already is that view
+
 ## v1.0.1 — Reliability, aliases, blue (Oct 30, 2026)
 
 - **Snippet expansion is reliable again**: the keystroke monitor now runs on its own thread and re-arms itself if the system disables it (one busy moment used to kill expansion silently until relaunch), and expansions abort safely instead of mangling text when extra keystrokes race the erase — the "stuck on the trigger" bug

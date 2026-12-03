@@ -44,7 +44,7 @@ struct ScratchpadSettingsView: View {
             } header: {
                 Text("Notes")
             } footer: {
-                Text("Notes live in the Launcher's Scratchpad: ⌘N creates a new note, ⌘P lists them. They persist in Application Support and survive relaunches; the list shows only a one-line excerpt of each note.")
+                Text("Notes live in the Launcher's Scratchpad: ⌘N creates a new note and the sidebar beside the editor lists them. They persist in Application Support and survive relaunches; the list shows only a one-line excerpt of each note.")
             }
         }
         .formStyle(.grouped)

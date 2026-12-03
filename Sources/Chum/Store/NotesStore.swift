@@ -5,7 +5,8 @@ import ChumCore
 /// Persistent scratchpad notes (versioned JSON at
 /// `~/Library/Application Support/Chum/notes.json`), ordered by most
 /// recently updated. The scratchpad always has a current note — the editor
-/// edits it, and the notes list (Cmd+P) switches between past ones.
+/// edits it, and the notes sidebar beside the editor switches between past
+/// ones.
 final class NotesStore: ObservableObject {
     static let shared = NotesStore()
 

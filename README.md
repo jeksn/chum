@@ -2,11 +2,11 @@
 
 A Spotlight replacement for macOS.
 
-Press one hotkey and type. Chum searches everything at once — installed apps, window commands, clipboard history, snippets, and quick calculations — and acts on the top result. It's a native menu-bar app that works out of the box: a full set of window-management commands ships ready to use, clipboard history is on from the first launch, and every hotkey is optional but configurable.
+Press one hotkey and Chum opens its tools panel. Type to launch an app, run a window command, open a tool, grab a clipboard item, or do quick math — Return acts on the top result. It's a native menu-bar app that works out of the box: a full set of window-management commands ships ready to use, clipboard history is on from the first launch, and every hotkey is optional but configurable.
 
 ## Why it over Spotlight
 
-- **One search bar, everything in it** — apps, window commands, your clipboard history, snippets, shortcuts, and math. No separate tools to learn
+- **One hotkey, everything behind it** — the tools panel lists every tool, and typing there finds apps, shortcuts, text transforms, and math. Open a tool and its search covers only that tool's contents, so results stay focused. No separate apps to learn
 - **Sane defaults** — 27 ready-made window commands (halves, thirds, quarters, sixths, Maximize, and more), clipboard history with pinned items, and a calculator that just answers; nothing to configure before it's useful
 - **Window management built in** — the same launcher runs your window layouts, with global hotkeys, a menu bar menu, and a `chum://` URL scheme for scripts
 - **System-wide text snippets** — type a keyword anywhere and it expands; the launcher also searches and copies them
@@ -15,18 +15,19 @@ Press one hotkey and type. Chum searches everything at once — installed apps, 
 
 ## The launcher
 
-Press the launcher hotkey (Settings → General to record it) and type. Results appear below the bar as you type, grouped by section; Return picks the top result, ↑↓ walk the list, Esc closes.
+Press the launcher hotkey (Settings → General to record it) and the tools panel opens. Type to search it — results appear below the bar as you type — or hit ⌘1..n to jump straight into a tool; Return picks the top result, ↑↓ walk the list, Esc steps back (tool → tools panel → close).
 
 - **App launching** — search and launch any installed app with real app icons; apps you've bound to a shortcut show their hotkey
 - **Calculator** — type math (`2^10*2`), unit conversions (`5 km to miles`, `72 f`), or currency (`10 usd to eur`) and the result appears above all other results; Return copies it. Bare amounts (`25 eur`) convert to your base currency, bare units (`5 km`) follow your preferred system (Settings → General → Calculator). Currency uses ECB daily reference rates, fetched at most once a day, cached on disk, and usable offline
 - **Clipboard history** — every copy is captured (up to the configured limit, 100 by default); search matches the full content of each item, not just the first line, and selecting pastes straight into the frontmost app. A dedicated hotkey (Settings → Window) opens the launcher on the Clipboard tab
 - **Snippets** — the Snippets tab lists your snippets; select to copy the resolved text (with template variables filled in)
-- **Scratchpad** — a quick-notes pad that persists across opens and relaunches: ⌘N (or the New button) starts a fresh note, ⌘P lists all notes as one-line excerpts with their last-edited time, Return opens one. The editor footer has Copy and Delete. A dedicated hotkey (Settings → Scratchpad) opens the launcher straight on it
-- **Tools view** — ↓, Tab, or the list button next to the search bar opens the unified view: every tool as a compact row (Scratchpad, Clipboard, Snippets, Text Transformer, AI Chat — with ⌘-number badges, so Cmd+1..5 opens them from anywhere), then your favorites, then the last things you used. The "On open" setting (Settings → General, Compact or Full) shows it immediately whenever the launcher opens
-- **Text Transformer** — select text in any app, open the tool (its own hotkey in Settings → Tools, or from the tools view) and pick a case transformation with a live preview of the result (UPPERCASE, lowercase, Title Case, Sentence case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, tOGGLE cASE); Return replaces the selection in the original app. Your clipboard is borrowed for a moment and restored, and nothing lands in clipboard history
-- **AI Chat** — a minimal BYOK chat: pick a provider (OpenAI, Anthropic, Google, Mistral, OpenRouter), store the API key locally on your Mac, and chat from the launcher. No sidebar — ⌘P (or the clock button) lists previous discussions, ⌘N starts a new one. Hover an AI reply for a copy button, or copy the whole discussion from the header. Requests go straight from your Mac to the provider
-- **Favorites & recent activity** — press ↓ with an empty search for the unified view: every tool as a compact row first, then your favorites, then the last things you used
-- **Recent activity** — entering a category without typing shows recently used items from that category; searching inside a category scopes the search to it, the main search fuzzy-searches everything
+- **Color Picker** — run the system eyedropper to sample a color from anywhere on screen and keep a list of saved colors; Return copies the hex, the row's menu copies rgb/hsl
+- **Scratchpad** — a quick-notes pad that persists across opens and relaunches: ⌘N (or the New button) starts a fresh note, and the sidebar beside the editor lists every note as a one-line excerpt with its last-edited time — click a row to open it, right-click to archive or delete. The editor footer has Copy and Delete. A dedicated hotkey (Settings → Scratchpad) opens the launcher straight on it
+- **Tools panel** — the launcher's home. Every tool as a compact row (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum — with ⌘-number badges, so Cmd+1..n opens them from anywhere). Typing there filters one list: the tools, your enabled text transforms, your shortcuts, every installed app, and calculations, ranked by match quality
+- **Text Transformer** — select text in any app, open the tool (its own hotkey in Settings → Text Transformer, or from the tools panel) and pick a transformation with a live preview of the result (Clear formatting, UPPERCASE, lowercase, Title Case, Sentence case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, tOGGLE cASE); Return replaces the selection in the original app. Your clipboard is borrowed for a moment and restored, and nothing lands in clipboard history
+- **AI Chat** — a minimal BYOK chat: pick a provider (OpenAI, Anthropic, Google, Mistral, OpenRouter), store the API key locally on your Mac, and chat from the launcher. Previous discussions live in a sidebar beside the conversation — click one to open it, right-click to archive or delete, ⌘N starts a new one. Hover an AI reply for a copy button, or copy the whole discussion from the header. Requests go straight from your Mac to the provider
+- **Favorites** — star any row (right-click or ⌘K → Options…) to keep it handy; lists also order by how often you actually use things
+- **Scoped search** — opening a tool with an empty search shows its most-used contents; typing inside a tool searches only that tool. The tools panel is the one place that searches across tools, apps, shortcuts, transforms, and calculations
 - **Cmd+,** opens Settings from anywhere in the launcher
 
 ## Window management
@@ -111,11 +112,11 @@ Re-grant Accessibility one last time — after that, rebuilds keep the permissio
 
 ## Usage
 
-- **Launcher** — press the global hotkey (configurable in Settings → General); type to search everything; ↓, Tab, or the list button opens the tools/favorites/recents view; ↑↓ to navigate results, Return to select, ⌘K (or right-click) opens the row's options modal (favorites, add as shortcut, hotkey), Esc steps back (category → tools view → empty search → close), Cmd+, to open Settings, Cmd+1..5 to jump straight to a tool
+- **Launcher** — press the global hotkey (configurable in Settings → General); the tools panel opens. Type to search it, or Cmd+1..n to jump straight to a tool; ↑↓ navigate results, Return selects, ⌘K (or right-click) opens the row's options modal (favorites, alias, add as shortcut, hotkey), Esc steps back (tool → tools panel → close), Cmd+, to open Settings
 - **Calculator** — type math, a unit conversion, or a currency amount in the launcher; Return copies the result
 - **Clipboard History** — press the clipboard hotkey (Settings → Window) to open the launcher on the Clipboard tab, or get there via the actions list / search; type to filter the full history and select to paste into the frontmost app
-- **Scratchpad** — press the scratchpad hotkey (Settings → Scratchpad) to open the launcher on the Scratchpad tab; press again to close. Inside it: ⌘N new note, ⌘P notes list, Return opens, Esc goes back
-- **Text Transformer** — select text, open the tool (Settings → Tools hotkey or its ⌘-number), pick a transformation with ↑↓, Return replaces the selection
+- **Scratchpad** — press the scratchpad hotkey (Settings → Scratchpad) to open the launcher on the Scratchpad tab; press again to close. Inside it: ⌘N new note, the sidebar lists your notes, Return opens, Esc goes back
+- **Text Transformer** — select text, open the tool (Settings → Text Transformer hotkey or its ⌘-number), pick a transformation with ↑↓, Return replaces the selection
 - **Window commands** — trigger from the launcher, a global hotkey, the menu bar, or the URL scheme
 - **Hyper key** — enable in Settings → General, then hold Caps Lock while recording a command or shortcut hotkey; it registers as ⌃⌥⇧⌘+key and displays as `✦K`
 
@@ -123,12 +124,13 @@ Re-grant Accessibility one last time — after that, rebuilds keep the permissio
 
 | Section | Contents |
 | --- | --- |
-| **General** | Launcher hotkey, on-open view (Empty Search / Tools & Recents), slight-transparency toggle, Clipboard/Snippets tab toggles, calculator (base currency, preferred units), snippet expansion toggle, hyper key toggle and ✦ display, export/import, launch at login, update checks, Accessibility status, URL scheme reference |
+| **General** | Launcher hotkey, slight-transparency toggle, Clipboard/Snippets tab toggles, calculator (base currency, preferred units), snippet expansion toggle, hyper key toggle and ✦ display, export/import, launch at login, update checks, Accessibility status, URL scheme reference |
 | **Window** | Clipboard History / Restore / Next Window hotkeys, action hotkeys (Center, Move Left/Right/Up/Down, Next Display), edge gap presets |
 | **Commands** | Add, duplicate, delete, and edit window commands: name, hotkey, size, anchor, offsets, pinning, with a live preview |
 | **Shortcuts** | Add shortcuts of three kinds (App, URL/Link, Folder/File), each with its own global hotkey; grouped by type |
 | **Snippets** | Create text snippets with keywords and template variables; toggle individual snippets on/off; grouped by enabled/disabled |
 | **Clipboard** | Monitor toggle, history size, auto-clear interval, clear history |
+| **Color Picker** | Open hotkey, delete all saved colors |
 | **Text Transformer** | Open hotkey; the transformation list — reorder and enable/disable each one |
 | **AI Chat** | Open hotkey; provider, model, and API key; delete all discussions |
 | **Scratchpad** | Scratchpad hotkey, delete all notes |
@@ -188,7 +190,7 @@ Scripts/dev.sh               # debug build + relaunch app
 Scripts/package_app.sh       # release build + .app bundle
 ```
 
-Built with Swift Package Manager only — no Xcode project needed. See [AGENTS.md](AGENTS.md) for architecture notes and platform gotchas, and [ROADMAP.md](ROADMAP.md) for planned features.
+Built with Swift Package Manager only — no Xcode project needed. See [AGENTS.md](AGENTS.md) for architecture notes and platform gotchas, [docs/ROADMAP.md](docs/ROADMAP.md) for planned features, and [docs/STATUS.md](docs/STATUS.md) for the current state and handoff notes.
 
 ## Acknowledgments
 
