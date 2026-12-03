@@ -13,7 +13,7 @@ for behavior and gotchas. This file only covers *where things stand right now*.
 |---|---|
 | Repo | `/Users/jeksn/Dev/projects/chum` (bundle id `com.chum.app`, URL scheme `chum://`) |
 | Branch | `main` (tracking `origin/main`; commits here are pushed within a minute of being created — treat history as unrewritable) |
-| Version | latest tag `v1.0.1`; `main` is now **12 commits past it** |
+| Version | latest tag `v1.0.1`; `main` is now **16 commits past it** |
 | Stack | Swift 6.2.4 (SwiftPM only, no Xcode project), macOS 26.3, Command Line Tools — **no XCTest** |
 | Build | `swift build` ✅ clean |
 | Tests | `swift run ChumTests` ✅ **186 tests, 186 passed, 0 failed** (6 of them new `ClipboardArchive` tests) |
@@ -88,6 +88,13 @@ encode on every copy** — all on the main thread.
 - `939b408` — **empty states** for empty list categories (`emptyStateMessage`), and
   the tools-panel prompt now reads "Search tools, apps, and more…".
 - `9c5b89e` — **CI on push/PR** (build + tests), docs-only changes skipped.
+- `7636348` — **one animation clock for the panel size**: the content reports its
+  laid-out size (including every frame of the 0.2 s category-switch animation) and
+  the window follows it (`contentSizeDidChange`), replacing the separate
+  `NSAnimationContext` window animation + `LayoutSignature` re-measure passes. This
+  is the fix for the rough/glitchy jump into Scratchpad / AI Chat (window lagging
+  the material, clipped corners, shadow trailing, eased resize restarting from a
+  mid-flight frame).
 
 ### Verification status
 
@@ -109,6 +116,7 @@ encode on every copy** — all on the main thread.
 
 ## 3. Recent history (last 8 commits)
 
+- `7636348` — single-clock panel sizing (smooth tool switches).
 - `9c5b89e` — CI on push/PR.
 - `939b408` — empty states + honest tools-panel prompt.
 - `717b37d` — tool hotkeys on tools-panel rows.
