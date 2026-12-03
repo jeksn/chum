@@ -76,8 +76,11 @@ struct LauncherView: View {
                     }
                 } else {
                     let trimmedQuery = viewModel.query.trimmingCharacters(in: .whitespaces)
-                    if !trimmedQuery.isEmpty {
-                        Text("No results for \u{201C}\(trimmedQuery)\u{201D}")
+                    let message = trimmedQuery.isEmpty
+                        ? viewModel.emptyStateMessage
+                        : "No results for \u{201C}\(trimmedQuery)\u{201D}"
+                    if let message {
+                        Text(message)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 16)

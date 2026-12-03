@@ -336,7 +336,7 @@ final class LauncherViewModel: ObservableObject {
     /// cross-section search, so the field always says what it searches.
     var placeholder: String {
         switch selectedCategory {
-        case .all: return "Search tools…"
+        case .all: return "Search tools, apps, and more…"
         case .commands: return "Search window commands…"
         case .shortcuts: return "Search shortcuts…"
         case .applications: return "Search apps…"
@@ -344,6 +344,29 @@ final class LauncherViewModel: ObservableObject {
         case .snippets: return "Search snippets…"
         case .chum: return "Search Chum…"
         case .scratchpad, .textTransformer, .aiChat, .colorPicker: return ""
+        }
+    }
+
+    /// One-line empty state for a list with nothing in it and no query. A
+    /// non-empty query has its own “No results for …” line in the view.
+    var emptyStateMessage: String? {
+        guard filtered.isEmpty,
+              query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        switch selectedCategory {
+        case .clipboard:
+            return "No clipboard items yet \u{2014} copy something and it shows up here."
+        case .commands:
+            return "No window commands yet \u{2014} add or restore the defaults in Settings."
+        case .applications:
+            return "No apps found \u{2014} Chum scans /Applications and ~/Applications."
+        case .snippets:
+            return "No snippets yet \u{2014} add one in Settings \u{2192} Snippets."
+        case .shortcuts:
+            return "No shortcuts yet \u{2014} add one in Settings \u{2192} Shortcuts."
+        case .colorPicker:
+            return "No saved colors yet \u{2014} pick one from the screen."
+        case .all, .scratchpad, .textTransformer, .aiChat, .chum:
+            return nil
         }
     }
 
