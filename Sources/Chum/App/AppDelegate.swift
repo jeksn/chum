@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Reverts the Caps Lock driver remap so it doesn't linger until reboot.
         HyperkeyEngine.shared.stop()
+        // The clipboard history saves are debounced off the main thread; make
+        // sure the last copy survives the quit.
+        ClipboardStore.shared.flush()
     }
 
     @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {

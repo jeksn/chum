@@ -16,7 +16,7 @@ final class ClipboardStore: ObservableObject {
             items = loaded
         } else {
             items = []
-            Self.save(items)
+            Self.write(items)
         }
     }
 
@@ -37,7 +37,6 @@ final class ClipboardStore: ObservableObject {
         purgeExpired()
         save()
     }
-
     func remove(_ item: ClipboardItem) {
         items.removeAll { $0.id == item.id }
         save()
@@ -89,8 +88,32 @@ final class ClipboardStore: ObservableObject {
         items.removeAll { !$0.pinned && $0.timestamp < cutoff }
     }
 
+    /// The history can be several megabytes (images), so the encode + disk
+    /// write never runs on the caller's thread and never runs more than once
+    /// per burst. Every mutation lands in memory immediately; the snapshot is
+    /// written ~0.4s later on a serial utility queue, and `flush()` writes any
+    /// pending snapshot synchronously at quit.
+    private static let saveQueue = DispatchQueue(label: "chum.clipboard.save", qos: .utility)
+    private static let saveDelay: TimeInterval = 0.4
+    private var pendingSave: DispatchWorkItem?
+
     private func save() {
-        Self.save(items)
+        pendingSave?.cancel()
+        let snapshot = items
+        let work = DispatchWorkItem { Self.write(snapshot) }
+        pendingSave = work
+        Self.saveQueue.asyncAfter(deadline: .now() + Self.saveDelay, execute: work)
+    }
+
+    /// Writes a pending snapshot synchronously. Called on termination (or
+    /// before anything that must see the file on disk); a no-op when nothing
+    /// is pending and the file is current.
+    func flush() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        // Snapshot on the caller's thread; the write owns its own copy.
+        let snapshot = items
+        Self.saveQueue.sync { Self.write(snapshot) }
     }
 
     private static var fileURL: URL {
@@ -106,9 +129,10 @@ final class ClipboardStore: ObservableObject {
         return stored.items
     }
 
-    private static func save(_ items: [ClipboardItem]) {
+    private static func write(_ items: [ClipboardItem]) {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        // Machine-only file: the pretty-printed/sorted layout bought nothing
+        // and made encoding a multi-megabyte history visibly slower.
         guard let data = try? encoder.encode(StoredClipboard(version: 1, items: items)) else { return }
         try? data.write(to: fileURL, options: .atomic)
     }
