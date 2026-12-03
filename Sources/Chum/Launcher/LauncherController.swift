@@ -761,7 +761,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
             }
         case .image:
             if let data = item.imageData {
-                pasteboard.setData(data, forType: .tiff)
+                // Stored images are PNG (TIFF screenshots are transcoded on
+                // capture); a legacy entry from an old history is still TIFF.
+                pasteboard.setData(data, forType: ClipboardImage.isPNG(data) ? .png : .tiff)
             }
         case .fileURL:
             if let url = item.fileURL {

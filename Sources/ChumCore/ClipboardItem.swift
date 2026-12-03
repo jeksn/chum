@@ -1,21 +1,27 @@
 import Foundation
 
-struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
-    enum Kind: String, Codable, Hashable, Sendable {
+/// One captured clipboard entry.
+///
+/// The in-memory representation always carries image bytes in `imageData`;
+/// on disk those bytes live in separate blob files (see `ClipboardArchive`)
+/// — base64 image data inside the history JSON made every save re-encode
+/// several megabytes and every launch decode them.
+public struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Hashable, Sendable {
         case text
         case image
         case fileURL
     }
 
-    var id: UUID
-    var kind: Kind
-    var textContent: String?
-    var imageData: Data?
-    var fileURLString: String?
-    var pinned: Bool
-    var timestamp: Date
+    public var id: UUID
+    public var kind: Kind
+    public var textContent: String?
+    public var imageData: Data?
+    public var fileURLString: String?
+    public var pinned: Bool
+    public var timestamp: Date
 
-    init(
+    public init(
         id: UUID = UUID(),
         kind: Kind,
         textContent: String? = nil,
@@ -33,11 +39,11 @@ struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
         self.timestamp = timestamp
     }
 
-    var fileURL: URL? {
+    public var fileURL: URL? {
         fileURLString.flatMap { URL(string: $0) }
     }
 
-    var displayName: String {
+    public var displayName: String {
         switch kind {
         case .text:
             let text = textContent ?? ""
@@ -52,7 +58,7 @@ struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
-    var preview: String {
+    public var preview: String {
         switch kind {
         case .text:
             return textContent ?? ""

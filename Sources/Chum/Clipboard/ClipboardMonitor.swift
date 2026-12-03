@@ -85,7 +85,9 @@ final class ClipboardMonitor {
 
         if types.contains(.tiff) || types.contains(.png) {
             if let data = pasteboard.data(forType: .tiff) ?? pasteboard.data(forType: .png) {
-                return ClipboardItem(kind: .image, imageData: data)
+                // Screenshots arrive as uncompressed TIFF; store PNG instead
+                // (the pasteboard handler runs on this background queue).
+                return ClipboardItem(kind: .image, imageData: ClipboardImage.pngData(from: data) ?? data)
             }
         }
 

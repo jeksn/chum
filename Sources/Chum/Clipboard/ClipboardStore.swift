@@ -1,12 +1,14 @@
 import Foundation
 import ChumCore
 
+/// Persisted clipboard history.
+///
+/// Images live in blob files beside `clipboard.json` (see `ClipboardArchive`)
+/// instead of base64 inside it: the archive used to reach ~9 MB for 5.5 MB of
+/// images, costing ~125 ms to decode at launch and ~38 ms to encode on every
+/// copy. Saves are debounced and written on a background queue, because the
+/// file can still be a few megabytes once the images are blobs.
 final class ClipboardStore: ObservableObject {
-    private struct StoredClipboard: Codable {
-        var version: Int
-        var items: [ClipboardItem]
-    }
-
     static let shared = ClipboardStore()
 
     @Published private(set) var items: [ClipboardItem]
@@ -37,6 +39,7 @@ final class ClipboardStore: ObservableObject {
         purgeExpired()
         save()
     }
+
     func remove(_ item: ClipboardItem) {
         items.removeAll { $0.id == item.id }
         save()
@@ -88,11 +91,11 @@ final class ClipboardStore: ObservableObject {
         items.removeAll { !$0.pinned && $0.timestamp < cutoff }
     }
 
-    /// The history can be several megabytes (images), so the encode + disk
-    /// write never runs on the caller's thread and never runs more than once
-    /// per burst. Every mutation lands in memory immediately; the snapshot is
-    /// written ~0.4s later on a serial utility queue, and `flush()` writes any
-    /// pending snapshot synchronously at quit.
+    // MARK: - Persistence
+
+    /// Every mutation lands in memory immediately; the snapshot is written
+    /// ~0.4s later on a serial utility queue, so a copy burst costs one
+    /// write. `flush()` covers the quit case.
     private static let saveQueue = DispatchQueue(label: "chum.clipboard.save", qos: .utility)
     private static let saveDelay: TimeInterval = 0.4
     private var pendingSave: DispatchWorkItem?
@@ -105,35 +108,79 @@ final class ClipboardStore: ObservableObject {
         Self.saveQueue.asyncAfter(deadline: .now() + Self.saveDelay, execute: work)
     }
 
-    /// Writes a pending snapshot synchronously. Called on termination (or
-    /// before anything that must see the file on disk); a no-op when nothing
-    /// is pending and the file is current.
+    /// Writes a pending snapshot synchronously (called on termination).
     func flush() {
         pendingSave?.cancel()
         pendingSave = nil
-        // Snapshot on the caller's thread; the write owns its own copy.
         let snapshot = items
         Self.saveQueue.sync { Self.write(snapshot) }
     }
 
-    private static var fileURL: URL {
+    private static var directory: URL {
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Chum", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("clipboard.json")
+        return directory
+    }
+
+    private static var fileURL: URL {
+        directory.appendingPathComponent("clipboard.json")
+    }
+
+    private static var blobDirectory: URL {
+        let blobs = directory.appendingPathComponent("Clipboard", isDirectory: true)
+        try? FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
+        return blobs
+    }
+
+    private static func readBlob(named name: String) -> Data? {
+        try? Data(contentsOf: blobDirectory.appendingPathComponent(name))
     }
 
     private static func load() -> [ClipboardItem]? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        guard let stored = try? JSONDecoder().decode(StoredClipboard.self, from: data) else { return nil }
-        return stored.items
+        guard let items = ClipboardArchive.decode(data, imageData: readBlob(named:)) else { return nil }
+        if ClipboardArchive.version(of: data) == ClipboardArchive.currentVersion {
+            return items
+        }
+        // Version 1 stored images inline as base64 (and screenshots arrived
+        // as TIFF). Rewrite once as v2 PNG blobs — a big file becomes a
+        // small one, and this runs at most once per install.
+        let migrated = items.map { item -> ClipboardItem in
+            guard item.kind == .image,
+                  let data = item.imageData,
+                  let png = ClipboardImage.pngData(from: data) else { return item }
+            var converted = item
+            converted.imageData = png
+            return converted
+        }
+        write(migrated)
+        return migrated
     }
 
+    /// Encodes the archive and (re)writes the image blobs it references.
+    /// Reuses blobs already on disk, so the common save only encodes the
+    /// small metadata JSON, and garbage-collects orphans.
     private static func write(_ items: [ClipboardItem]) {
-        let encoder = JSONEncoder()
-        // Machine-only file: the pretty-printed/sorted layout bought nothing
-        // and made encoding a multi-megabyte history visibly slower.
-        guard let data = try? encoder.encode(StoredClipboard(version: 1, items: items)) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        let blobs = blobDirectory
+        for item in items where item.kind == .image {
+            guard let data = item.imageData else { continue }
+            let url = blobs.appendingPathComponent(ClipboardArchive.blobFileName(for: item.id))
+            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
+            try? data.write(to: url, options: .atomic)
+        }
+        guard let encoded = try? ClipboardArchive.encode(items) else { return }
+        try? encoded.write(to: fileURL, options: .atomic)
+        collectGarbage(in: blobs, keeping: ClipboardArchive.blobNames(in: items))
+    }
+
+    private static func collectGarbage(in directory: URL, keeping referenced: Set<String>) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for file in files where !referenced.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 }
