@@ -99,6 +99,18 @@ struct LauncherView: View {
             alignment: .top
         )
         .animation(.easeInOut(duration: 0.2), value: viewModel.selectedCategory)
+        // Report the laid-out content size (including every frame of the
+        // category-switch animation) so the panel window tracks it. The window
+        // never animates on its own clock: one motion, no clipping.
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: LauncherContentSizeKey.self, value: proxy.size)
+            }
+        )
+        .onPreferenceChange(LauncherContentSizeKey.self) { size in
+            guard size.width > 0, size.height > 0 else { return }
+            LauncherController.shared.contentSizeDidChange(size)
+        }
         .background(
             RoundedRectangle(cornerRadius: 12)
                 // Dark mode uses the thicker material - genuinely darker
@@ -863,12 +875,23 @@ struct LauncherView: View {
     }
 }
 
+/// The launcher content's laid-out size, forwarded to `LauncherController`
+/// so the panel window follows it (`contentSizeDidChange`) instead of
+/// animating a frame of its own.
+struct LauncherContentSizeKey: PreferenceKey {
+    static let defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
+    }
+}
+
 extension AnyTransition {
     /// The tool-category switch: a plain opacity crossfade — the native
     /// macOS pattern for switching content panes. Deliberately no blur (a
     /// live CI filter per frame stutters), no scale (the panel resize is
-    /// the one motion). 0.2s matches the panel's NSAnimationContext resize,
-    /// NSAnimationContext's own default duration.
+    /// the one motion). 0.2s matches the content's own size animation; the
+    /// window follows the content's geometry, so there is no second clock
+    /// to keep in sync.
     static var toolSwitch: AnyTransition {
         .opacity
     }
