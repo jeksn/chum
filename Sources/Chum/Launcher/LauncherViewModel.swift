@@ -955,8 +955,8 @@ final class LauncherViewModel: ObservableObject {
         case .scratchpad:
             return false
         case .chum:
-            if case .launcherAction(.clipboardHistory) = entry.item { return false }
-            return entry.section == "Chum"
+            guard case .launcherAction(let action) = entry.item else { return false }
+            return Self.chumActions.contains(action)
         case .textTransformer, .aiChat:
             return false
         case .colorPicker:
@@ -1031,6 +1031,11 @@ final class LauncherViewModel: ObservableObject {
             // tools panel, so it reads as a trailing action).
             return [.launcherAction(.addShortcut)]
                 + sortedByUsage(shortcutItems())
+        case .chum:
+            // App-level actions only. "Pick Color from Screen", "Add New
+            // Snippet", and "Add New Shortcut" live in their own tools (as the
+            // leading row there), so repeating them here was just noise.
+            return Self.chumActions.map { .launcherAction($0) }
         default:
             break
         }
@@ -1039,6 +1044,11 @@ final class LauncherViewModel: ObservableObject {
         let categoryItems = index.filter { includesInCategory($0.item) }.map(\.item.item)
         return sortedByUsage(categoryItems)
     }
+
+    /// The app-level actions the Chum tool lists: the ones with no tool of
+    /// their own. The color picker, snippet, and shortcut "add" actions are the
+    /// leading rows of their tools and are deliberately absent here.
+    private static let chumActions: [LauncherAction] = [.settings, .clipboardHistory, .checkForUpdates, .quit]
 
     /// Cmd+1..n: open the tool at that position in `toolCases` — the same
     /// numbers the tools panel badges its rows with.
