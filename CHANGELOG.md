@@ -4,6 +4,7 @@
 
 - **AI Chat streams its answers** — replies appear token by token instead of landing all at once, with a typing pulse before the first one and a caret while text arrives; Esc (or the new stop button) stops a reply and keeps what arrived. The composer now carries a model chip you can switch inline, and a send/stop button
 - **Bigger, clearer tool views** — AI Chat and Scratchpad got roomier text, a wider sidebar, a taller editor and conversation area, and the chat's model picker moved into the chat header where it belongs
+- **Monochrome launcher accents** — row selection, hover, sidebar tabs, the chat bubble, the composer's focus ring and the send button are neutral white/ink tints now (Raycast-style) instead of blue; blue stays on the landing page and Settings' command preview
 - **Darker, tidier launcher** — the dark panel is a near-black surface with a hairline edge, row selection is a single quiet blue and hover is neutral, assistant replies run full-width instead of sitting in grey bubbles, and code blocks get a language label and a copy button
 - **AI Chat** now keeps stable message ids, so a streamed reply renders as its own row and long conversations don't re-key the list
 

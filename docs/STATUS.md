@@ -107,7 +107,7 @@ encode on every copy** — all on the main thread.
   model chip (writes `aiModel`) and a send/stop button. Streaming rows render plain
   text + caret; the pre-first-token gap is a three-dot pulse.
 - Same commit — **visual pass**: dark panel = material + neutral black 28% + 1px
-  hairline; row selection `chumBlue` 22%, neutral hover; assistant replies
+  hairline; row selection/hover neutral `primary` tints (monochrome chrome); assistant replies
   unbubbled; `CodeBlockView` with language strip + copy.
 - `fda9e2e` — clipboard migration safety (blobs before archive, `clipboard.v1.bak.json`).
 - `f339687` — `docs/ROADMAP.md` now tracks the rest of the AI work (prompt library,

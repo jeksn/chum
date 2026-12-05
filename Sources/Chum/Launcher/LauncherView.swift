@@ -286,7 +286,7 @@ struct LauncherView: View {
             .background(
                 RoundedRectangle(cornerRadius: 6)
                     .fill(index == viewModel.optionsSelectedIndex
-                          ? Color.chumBlue.opacity(0.22)
+                          ? Color.chumSelection
                           : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 6))
@@ -701,7 +701,7 @@ struct LauncherView: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 4)
                 .background(
-                    Capsule().fill(selected ? Color.chumBlue.opacity(0.18) : Color.clear)
+                    Capsule().fill(selected ? Color.chumSelection : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -798,7 +798,7 @@ struct LauncherView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(
-                    chatFocused ? Color.chumBlue.opacity(0.55) : Color.secondary.opacity(0.14)
+                    chatFocused ? Color.chumFocus : Color.secondary.opacity(0.14)
                 )
         )
         .padding(.horizontal, 12)
@@ -827,7 +827,7 @@ struct LauncherView: View {
         } label: {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(Color.chumBlue)
+                    .fill(Color.primary.opacity(0.55))
                     .frame(width: 6, height: 6)
                 Text(viewModel.chatModel)
                     .font(.system(size: 12, weight: .medium))
@@ -851,6 +851,20 @@ struct LauncherView: View {
         .help("Model for this chat (\(AppSettings.aiProvider))")
     }
 
+    /// Neutral send control: an ink/white disc (adapts to appearance) with a
+    /// contrasting glyph — no blue anywhere in the launcher chrome.
+    private var sendButtonFill: Color {
+        if viewModel.chatSending { return Color.primary.opacity(0.28) }
+        let hasDraft = !viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty
+        return hasDraft ? Color.primary.opacity(0.92) : Color.primary.opacity(0.10)
+    }
+
+    private var sendButtonGlyph: Color {
+        if viewModel.chatSending { return Color.primary }
+        let hasDraft = !viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty
+        return hasDraft ? Color(nsColor: .windowBackgroundColor) : Color.secondary
+    }
+
     private var sendStopButton: some View {
         let hasDraft = !viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty
         return Button {
@@ -862,15 +876,9 @@ struct LauncherView: View {
         } label: {
             Image(systemName: viewModel.chatSending ? "stop.fill" : "arrow.up")
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(viewModel.chatSending || hasDraft ? Color.white : Color.secondary)
+                .foregroundStyle(sendButtonGlyph)
                 .frame(width: 20, height: 20)
-                .background(
-                    Circle().fill(
-                        viewModel.chatSending
-                            ? Color.secondary.opacity(0.55)
-                            : (hasDraft ? Color.chumBlue : Color.secondary.opacity(0.18))
-                    )
-                )
+                .background(Circle().fill(sendButtonFill))
         }
         .buttonStyle(.plain)
         .disabled(!viewModel.chatSending && !hasDraft)
@@ -1072,7 +1080,7 @@ struct ChatBubbleView: View {
                     .background(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(message.role == .user
-                                  ? Color.chumBlueDark.opacity(0.22)
+                                  ? Color.chumSelection
                                   : Color.clear)
                     )
                 if message.role == .assistant, isHovered {
@@ -1204,8 +1212,8 @@ struct ChatDiscussionRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlue.opacity(0.22) }
-        if isHovered { return Color.primary.opacity(0.05) }
+        if isSelected { return Color.chumSelection }
+        if isHovered { return Color.chumHover }
         return Color.clear
     }
 }
@@ -1241,8 +1249,8 @@ struct TransformRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlue.opacity(0.22) }
-        if isHovered { return Color.primary.opacity(0.05) }
+        if isSelected { return Color.chumSelection }
+        if isHovered { return Color.chumHover }
         return Color.clear
     }
 }
@@ -1280,8 +1288,8 @@ struct NoteRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlue.opacity(0.22) }
-        if isHovered { return Color.primary.opacity(0.05) }
+        if isSelected { return Color.chumSelection }
+        if isHovered { return Color.chumHover }
         return Color.clear
     }
 }
@@ -1427,8 +1435,8 @@ struct LauncherRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlue.opacity(0.22) }
-        if isHovered { return Color.primary.opacity(0.05) }
+        if isSelected { return Color.chumSelection }
+        if isHovered { return Color.chumHover }
         return Color.clear
     }
 
