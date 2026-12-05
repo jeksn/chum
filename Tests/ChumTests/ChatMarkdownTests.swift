@@ -77,7 +77,7 @@ enum ChatMarkdownTests {
             let blocks = ChatMarkdown.blocks(from: input)
             t.check(blocks.count == 3, "three blocks, got \(blocks.count)")
             guard case .table(let header, let aligns, let rows)? = blocks[safe: 1] else {
-                t.check(false, "block 1 is not a table, got \(blocks[safe: 1])")
+                t.check(false, "block 1 is not a table, got \(String(describing: blocks[safe: 1]))")
                 return
             }
             t.check(header == ["Camera", "Price", "Pros"], "header cells, got \(header)")
