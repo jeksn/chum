@@ -12,6 +12,13 @@ final class LauncherController: NSObject, NSWindowDelegate {
     static let shared = LauncherController()
 
     private var panel: LauncherPanel?
+    /// The workspace tool the panel was last closed on — AI Chat or Scratchpad,
+    /// the two categories that hold an ongoing conversation/note. A plain open
+    /// resumes there; lookup categories (apps, clipboard, snippets, commands,
+    /// colors, shortcuts, Chum) are fire-and-forget and always open on the tools
+    /// panel. Leaving a workspace tool with Esc clears it (`close()` only
+    /// records what is showing), so closing from the tools panel stays there.
+    private var lastWorkspaceCategory: LauncherViewModel.Category?
     private let viewModel = LauncherViewModel()
     private var target: WindowRef?
     private var keyMonitor: Any?
@@ -89,10 +96,11 @@ final class LauncherController: NSObject, NSWindowDelegate {
         target = WindowManipulator.frontmostWindow()
         viewModel.items = makeItems()
         viewModel.reset()
-        // A tool hotkey passes its category; a plain open lands on the tools
+        // A tool hotkey passes its category; a plain open resumes the workspace
+        // tool it was closed on (AI Chat / Scratchpad), else lands on the tools
         // panel, which is what `reset()` already selects.
-        if let category, category != .all {
-            viewModel.selectCategory(category)
+        if let targetCategory = category ?? lastWorkspaceCategory, targetCategory != .all {
+            viewModel.selectCategory(targetCategory)
         }
 
         let panel = ensurePanel()
@@ -174,6 +182,12 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func close() {
+        switch viewModel.selectedCategory {
+        case .aiChat, .scratchpad:
+            lastWorkspaceCategory = viewModel.selectedCategory
+        default:
+            lastWorkspaceCategory = nil
+        }
         panel?.orderOut(nil)
     }
 

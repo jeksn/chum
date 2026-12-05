@@ -123,6 +123,11 @@ encode on every copy** — all on the main thread.
 - ℹ️ Layout fix: the panel's top edge is now anchored at open (`panelTop`), so the
   search field no longer drifts when switching tools — verified by polling the
   window frame while cycling ⌘1..⌘9 (constant 357px across categories).
+- ℹ️ §2a's "no category is remembered" is superseded: closing on AI Chat or
+  Scratchpad now resumes that tool on the next plain open
+  (`LauncherController.lastWorkspaceCategory`); lookups still open on the tools
+  panel. The tools-panel rows also put the hotkey *before* the ⌘-number badge so
+  the numbers form one column.
 - ❌ **AI streaming has not been run against a live provider from this machine** —
   the SSE framing is unit-tested and the request bodies carry `stream: true`, but the
   first real reply happens when you open the tool. Watch for: deltas landing in the

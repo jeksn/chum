@@ -1357,6 +1357,20 @@ struct LauncherRowView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            // Hotkey BEFORE the ⌘-number badge: the badge is the last element
+            // on every tool row, so all the numbers line up in one column no
+            // matter which tools have a shortcut (the hotkey used to trail it,
+            // pushing those badges left).
+            if let hotkeyDisplay = hotkeyDisplay ?? toolHotkeyDisplay {
+                Text(hotkeyDisplay)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
             if let toolNumber {
                 // Tools render compact in the recents view, with the same
                 // ⌘-number badge the actions grid uses.
@@ -1367,19 +1381,10 @@ struct LauncherRowView: View {
                         .font(.system(size: 9, weight: .bold))
                 }
                 .foregroundStyle(.secondary)
+                .frame(minWidth: 26)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
                 .background(Capsule().fill(Color.secondary.opacity(0.15)))
-            }
-            if isFavorite {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
-            if let hotkeyDisplay = hotkeyDisplay ?? toolHotkeyDisplay {
-                Text(hotkeyDisplay)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 16)
