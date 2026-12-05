@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **AI Chat streams its answers** — replies appear token by token instead of landing all at once, with a typing pulse before the first one and a caret while text arrives; Esc (or the new stop button) stops a reply and keeps what arrived. The composer now carries a model chip you can switch inline, and a send/stop button
+- **Darker, tidier launcher** — the dark panel is a near-black surface with a hairline edge, row selection is a single quiet blue and hover is neutral, assistant replies run full-width instead of sitting in grey bubbles, and code blocks get a language label and a copy button
+- **AI Chat** now keeps stable message ids, so a streamed reply renders as its own row and long conversations don't re-key the list
+
 ## v1.1.0 — Tools panel, lighter clipboard (Dec 3, 2026)
 
 - **The launcher's tools panel is its home.** Opening the launcher always lands on the tools panel, and there is no cross-section search anymore: every tool (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum) searches only its own contents, and its search field says which. Typing in the tools panel still finds what you want — the tools, your enabled text transforms, your shortcuts, every installed app, and calculator results — ranked in one list by match quality, with aliases still ranking first on an exact hit

@@ -16,7 +16,7 @@ for behavior and gotchas. This file only covers *where things stand right now*.
 | Version | latest tag `v1.0.1`; `main` is well past it (run `git describe --tags`) |
 | Stack | Swift 6.2.4 (SwiftPM only, no Xcode project), macOS 26.3, Command Line Tools — **no XCTest** |
 | Build | `swift build` ✅ clean |
-| Tests | `swift run ChumTests` ✅ **186 tests, 186 passed, 0 failed** (6 of them new `ClipboardArchive` tests) |
+| Tests | `swift run ChumTests` ✅ **193 tests, 193 passed, 0 failed** (6 `ClipboardArchive`, 7 `ChatStreamDecoder`) |
 | Working tree | ✅ **clean** |
 | CI | `.github/workflows/ci.yml` now builds + tests every push to `main` / PR (docs-only skipped); `release.yml` still builds DMGs on `v*` tags |
 | Installed app | `/Applications/Chum.app` 1.0.1 (old binary) was running at handoff — it predates everything below, so a `Scripts/update.sh` is needed to actually try the changes |
@@ -98,12 +98,33 @@ encode on every copy** — all on the main thread.
   mid-flight frame, and height jumping while the width eased). Not yet re-tested
   visually.
 
+### 2c. AI Chat streaming + composer + visual pass (in `## Unreleased`)
+
+- `df136b0`→`7ff4c97` — **AI Chat streams** (`ChatService.stream` +
+  `ChatStreamDecoder` in Core, SSE for OpenAI-compatible/Anthropic/Google, tested
+  against mid-chunk splits), stable `ChatMessage.id`, placeholder/delta/cancel
+  handling in the view model, Esc-to-stop, and a **composer capsule** with an inline
+  model chip (writes `aiModel`) and a send/stop button. Streaming rows render plain
+  text + caret; the pre-first-token gap is a three-dot pulse.
+- Same commit — **visual pass**: dark panel = material + neutral black 28% + 1px
+  hairline; row selection `chumBlue` 22%, neutral hover; assistant replies
+  unbubbled; `CodeBlockView` with language strip + copy.
+- `fda9e2e` — clipboard migration safety (blobs before archive, `clipboard.v1.bak.json`).
+- `f339687` — `docs/ROADMAP.md` now tracks the rest of the AI work (prompt library,
+  in-place AI fix, context attachments, chat list polish, model depth) and the
+  visual-pass backlog.
+
 ### Verification status
 
 - ✅ `swift build`, `swift run ChumTests` (186/186), CI YAML parses.
 - ✅ Clipboard archive + migration verified against the real history (numbers above)
   and by 6 new unit tests (legacy inline decode, v2 round-trip with blob lookup,
   no-inline-bytes, missing blob, GC keep set, garbage data).
+- ❌ **AI streaming has not been run against a live provider from this machine** —
+  the SSE framing is unit-tested and the request bodies carry `stream: true`, but the
+  first real reply happens when you open the tool. Watch for: deltas landing in the
+  right discussion, stop keeping partial text, the model chip switching models
+  (check the request actually uses the new id), and Google/Anthropic specifically.
 - ❌ **Not smoke-tested in a bundled app.** Worth walking before release:
   `Scripts/dev.sh`, then — plain hotkey lands on the tools panel with tool hotkeys
   shown; ⌘1..n mapping; typing finds apps/transforms/shortcuts; per-category search
