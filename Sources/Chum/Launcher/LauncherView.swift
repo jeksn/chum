@@ -147,7 +147,24 @@ struct LauncherView: View {
                 // overlay there read as flat grey and killed the
                 // see-through effect in both modes.
                 .fill(colorScheme == .dark ? .thickMaterial : .regularMaterial)
+                .overlay(
+                    // Dark surface: Raycast-like near-black translucency. The
+                    // tint is neutral black — the reverted experiment used a
+                    // warm coal that read brown.
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.black.opacity(colorScheme == .dark ? 0.28 : 0))
+                )
                 .opacity(AppSettings.launcherSlightTransparency ? 0.85 : 1.0)
+                .overlay(
+                    // Hairline edge: the single biggest "finished" tell.
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.10)
+                                : Color.black.opacity(0.10),
+                            lineWidth: 1
+                        )
+                )
         )
         .overlay {
             if let item = viewModel.optionsItem {
@@ -269,7 +286,7 @@ struct LauncherView: View {
             .background(
                 RoundedRectangle(cornerRadius: 6)
                     .fill(index == viewModel.optionsSelectedIndex
-                          ? Color.chumBlueDark.opacity(0.25)
+                          ? Color.chumBlue.opacity(0.22)
                           : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 6))
@@ -546,10 +563,14 @@ struct LauncherView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .onAppear { chatHasKey = APIKeyStore.read() != nil }
+        .onAppear {
+            chatHasKey = APIKeyStore.read() != nil
+            viewModel.refreshChatModel()
+        }
         .onChange(of: viewModel.focusToken) { _ in
             // Settings may have changed while the panel was closed.
             chatHasKey = APIKeyStore.read() != nil
+            viewModel.refreshChatModel()
         }
     }
 
@@ -706,24 +727,9 @@ struct LauncherView: View {
     private var chatMessages: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(chatStore.currentMessages.enumerated()), id: \.offset) { index, message in
-                        ChatBubbleView(message: message)
-                            .id(index)
-                    }
-                    if viewModel.chatSending {
-                        HStack(spacing: 6) {
-                            ProgressView()
-                                .controlSize(.small)
-                            Text("Thinking…")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .id("thinking")
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                chatMessageList
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
             }
             // Fixed at the normal size when compact (an empty chat keeps the
             // panel launcher-sized instead of collapsing), ~80% of the
@@ -738,11 +744,24 @@ struct LauncherView: View {
         }
     }
 
+    @ViewBuilder private var chatMessageList: some View {
+        LazyVStack(alignment: .leading, spacing: 10) {
+            ForEach(chatStore.currentMessages) { message in
+                ChatBubbleView(
+                    message: message,
+                    isStreaming: viewModel.streamingMessageID == message.id
+                )
+                .id(message.id)
+            }
+        }
+    }
+
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        if viewModel.chatSending {
-            proxy.scrollTo("thinking", anchor: .bottom)
-        } else {
-            proxy.scrollTo(max(chatStore.currentMessages.count - 1, 0), anchor: .bottom)
+        if let streaming = viewModel.streamingMessageID,
+           chatStore.currentMessages.contains(where: { $0.id == streaming }) {
+            proxy.scrollTo(streaming, anchor: .bottom)
+        } else if let last = chatStore.currentMessages.last {
+            proxy.scrollTo(last.id, anchor: .bottom)
         }
     }
 
@@ -754,33 +773,105 @@ struct LauncherView: View {
         return visible.height * 0.8
     }
 
+    /// The composer: one capsule carrying the model chip, the draft, and the
+    /// send/stop button — the whole chat's state visible in one row.
     private var chatInputRow: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(alignment: .bottom, spacing: 8) {
+            modelChip
             // Vertical axis: the draft grows with Shift+Return newlines
             // (and wrapping), up to six lines before it starts scrolling.
             TextField("Message…", text: $viewModel.chatInput, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .lineLimit(1...6)
                 .focused($chatFocused)
-            Button {
-                viewModel.sendChatMessage()
-            } label: {
-                if viewModel.chatSending {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Image(systemName: "paperplane")
-                        .foregroundStyle(viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty ? Color.secondary : Color.chumBlue)
+            sendStopButton
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Color.secondary.opacity(0.07))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(
+                    chatFocused ? Color.chumBlue.opacity(0.55) : Color.secondary.opacity(0.14)
+                )
+        )
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    /// Provider · model, pickable inline. Writes the same `aiModel` setting the
+    /// Settings field edits, so both stay in sync.
+    private var modelChip: some View {
+        Menu {
+            ForEach(ChatService.models(for: AppSettings.aiProvider), id: \.self) { id in
+                Button {
+                    viewModel.setChatModel(id)
+                } label: {
+                    if id == ChatService.displayModel {
+                        Label(id, systemImage: "checkmark")
+                    } else {
+                        Text(id)
+                    }
                 }
             }
-            .buttonStyle(.plain)
-            .padding(.bottom, 3)
-            .disabled(viewModel.chatSending || viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty)
-            .help("Send (Return)")
+            Divider()
+            Button("Custom model names…") {
+                LauncherController.shared.openAISettings()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Color.chumBlue)
+                    .frame(width: 5, height: 5)
+                Text(viewModel.chatModel)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 118, alignment: .leading)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 7, weight: .bold))
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.secondary.opacity(0.10)))
+            .padding(.bottom, 1)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Model for this chat (\(AppSettings.aiProvider))")
+    }
+
+    private var sendStopButton: some View {
+        let hasDraft = !viewModel.chatInput.trimmingCharacters(in: .whitespaces).isEmpty
+        return Button {
+            if viewModel.chatSending {
+                viewModel.stopChatResponse()
+            } else {
+                viewModel.sendChatMessage()
+            }
+        } label: {
+            Image(systemName: viewModel.chatSending ? "stop.fill" : "arrow.up")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(viewModel.chatSending || hasDraft ? Color.white : Color.secondary)
+                .frame(width: 20, height: 20)
+                .background(
+                    Circle().fill(
+                        viewModel.chatSending
+                            ? Color.secondary.opacity(0.55)
+                            : (hasDraft ? Color.chumBlue : Color.secondary.opacity(0.18))
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .disabled(!viewModel.chatSending && !hasDraft)
+        .padding(.bottom, 1)
+        .help(viewModel.chatSending ? "Stop (esc)" : "Send (Return) · newline: ⇧Return")
     }
 
     private var transformerTool: some View {
@@ -957,6 +1048,9 @@ extension Date {
 
 struct ChatBubbleView: View {
     let message: ChatMessage
+    /// While a reply is streaming it renders as plain text with a caret —
+    /// re-parsing markdown per token would flicker as fences/headings close.
+    var isStreaming = false
 
     @State private var isHovered = false
     @State private var copied = false
@@ -965,14 +1059,17 @@ struct ChatBubbleView: View {
         HStack(alignment: .top, spacing: 0) {
             if message.role == .user { Spacer(minLength: 48) }
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 2) {
+                // Assistant replies run full-width without a bubble (chat-like,
+                // and it keeps code blocks aligned); the user keeps a compact
+                // pill so the conversation reads at a glance.
                 messageContent
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, message.role == .user ? 11 : 0)
+                    .padding(.vertical, message.role == .user ? 7 : 0)
                     .background(
-                        RoundedRectangle(cornerRadius: 12)
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(message.role == .user
-                                  ? Color.chumBlueDark.opacity(0.25)
-                                  : Color.secondary.opacity(0.12))
+                                  ? Color.chumBlueDark.opacity(0.22)
+                                  : Color.clear)
                     )
                 if message.role == .assistant, isHovered {
                     Button {
@@ -1001,19 +1098,72 @@ struct ChatBubbleView: View {
     /// code fences, quotes, inline styling); user messages stay verbatim.
     @ViewBuilder private var messageContent: some View {
         if message.role == .assistant {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(ChatMarkdown.blocks(from: message.text).enumerated()), id: \.offset) { _, block in
-                    ChatMarkdownBlock(block: block)
+            if isStreaming {
+                HStack(alignment: .bottom, spacing: 3) {
+                    if message.text.isEmpty {
+                        TypingDots()
+                    } else {
+                        Text(message.text)
+                            .font(.system(size: 13))
+                            .lineLimit(nil)
+                            .textSelection(.enabled)
+                        StreamingCaret()
+                    }
                 }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(ChatMarkdown.blocks(from: message.text).enumerated()), id: \.offset) { _, block in
+                        ChatMarkdownBlock(block: block)
+                    }
+                }
+                .font(.system(size: 13))
+                .lineLimit(nil)
+                .textSelection(.enabled)
             }
-            .font(.system(size: 13))
-            .lineLimit(nil)
-            .textSelection(.enabled)
         } else {
             Text(message.text)
                 .font(.system(size: 13))
                 .lineLimit(nil)
         }
+    }
+}
+
+/// Three dots while a reply has no text yet (the first token hasn't landed).
+private struct TypingDots: View {
+    @State private var animating = false
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(Color.secondary.opacity(0.75))
+                    .frame(width: 5, height: 5)
+                    .scaleEffect(animating ? 1 : 0.6)
+                    .opacity(animating ? 1 : 0.45)
+                    .animation(
+                        .easeInOut(duration: 0.6)
+                            .repeatForever(autoreverses: true)
+                            .delay(Double(index) * 0.15),
+                        value: animating
+                    )
+            }
+        }
+        .padding(.vertical, 3)
+        .onAppear { animating = true }
+    }
+}
+
+/// The blinking caret at the end of a streaming reply.
+private struct StreamingCaret: View {
+    @State private var visible = true
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 1)
+            .fill(Color.secondary.opacity(0.8))
+            .frame(width: 2, height: 13)
+            .opacity(visible ? 1 : 0)
+            .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: visible)
+            .onAppear { visible.toggle() }
     }
 }
 
@@ -1050,8 +1200,8 @@ struct ChatDiscussionRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlueDark.opacity(0.25) }
-        if isHovered { return Color.chumBlueDark.opacity(0.10) }
+        if isSelected { return Color.chumBlue.opacity(0.22) }
+        if isHovered { return Color.primary.opacity(0.05) }
         return Color.clear
     }
 }
@@ -1087,8 +1237,8 @@ struct TransformRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlueDark.opacity(0.25) }
-        if isHovered { return Color.chumBlueDark.opacity(0.10) }
+        if isSelected { return Color.chumBlue.opacity(0.22) }
+        if isHovered { return Color.primary.opacity(0.05) }
         return Color.clear
     }
 }
@@ -1126,8 +1276,8 @@ struct NoteRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlueDark.opacity(0.25) }
-        if isHovered { return Color.chumBlueDark.opacity(0.10) }
+        if isSelected { return Color.chumBlue.opacity(0.22) }
+        if isHovered { return Color.primary.opacity(0.05) }
         return Color.clear
     }
 }
@@ -1273,8 +1423,8 @@ struct LauncherRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return Color.chumBlueDark.opacity(0.25) }
-        if isHovered { return Color.chumBlueDark.opacity(0.10) }
+        if isSelected { return Color.chumBlue.opacity(0.22) }
+        if isHovered { return Color.primary.opacity(0.05) }
         return Color.clear
     }
 

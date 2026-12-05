@@ -691,23 +691,58 @@ final class LauncherViewModel: ObservableObject {
     /// Sends the composer draft. Keyboard dispatch lives in the
     /// LauncherController key monitor (Return sends, Shift+Return inserts
     /// a newline); the send button calls this directly.
+    /// The message currently being streamed into (rendered plain, with a
+    /// caret, until the stream ends and markdown takes over).
+    @Published private(set) var streamingMessageID: UUID?
+    /// The model the composer chip shows; mirrors `ChatService.displayModel`.
+    @Published var chatModel = ChatService.displayModel
+    private var chatTask: Task<Void, Never>?
+
     func sendChatMessage() {
         let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !chatSending else { return }
         chatError = nil
         chatInput = ""
         ChatStore.shared.appendToCurrent(ChatMessage(role: .user, text: text))
-        chatSending = true
+        // Capture the conversation now: the stream may outlive a switch to
+        // another discussion (or a ⌘N), and its text belongs here.
+        guard let discussionID = ChatStore.shared.currentDiscussion?.id else { return }
         let messages = ChatStore.shared.currentMessages
-        Task { @MainActor in
+        let placeholder = ChatMessage(role: .assistant, text: "")
+        ChatStore.shared.appendToCurrent(placeholder)
+
+        chatSending = true
+        streamingMessageID = placeholder.id
+        chatTask?.cancel()
+        chatTask = Task { @MainActor in
             do {
-                let reply = try await ChatService.send(messages: messages)
-                ChatStore.shared.appendToCurrent(ChatMessage(role: .assistant, text: reply))
+                for try await delta in ChatService.stream(messages: messages) {
+                    ChatStore.shared.appendText(delta, to: placeholder.id, in: discussionID)
+                }
+            } catch is CancellationError {
+                // Stopped by the user; keep whatever arrived.
             } catch {
                 chatError = error.localizedDescription
             }
+            ChatStore.shared.finishMessage(placeholder.id, in: discussionID)
+            streamingMessageID = nil
             chatSending = false
         }
+    }
+
+    /// The composer's stop button: cancels the request, keeping the partial
+    /// answer (or dropping the placeholder when nothing arrived).
+    func stopChatResponse() {
+        chatTask?.cancel()
+    }
+
+    func refreshChatModel() {
+        chatModel = ChatService.displayModel
+    }
+
+    func setChatModel(_ model: String) {
+        AppSettings.setAIModel(model)
+        chatModel = ChatService.displayModel
     }
 
     // MARK: - Text Transformer

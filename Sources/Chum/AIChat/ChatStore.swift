@@ -66,6 +66,35 @@ final class ChatStore: ObservableObject {
         save()
     }
 
+    private func discussionIndex(for discussionID: UUID) -> Int? {
+        discussions.firstIndex { $0.id == discussionID }
+    }
+
+    /// Appends a streamed delta to a message in a specific discussion. The
+    /// discussion is passed in rather than resolved as "current": a stream can
+    /// outlive the switch to another chat (or a ⌘N), and the text must land in
+    /// the conversation it was requested from.
+    func appendText(_ delta: String, to messageID: UUID, in discussionID: UUID) {
+        guard let d = discussionIndex(for: discussionID),
+              let m = discussions[d].messages.firstIndex(where: { $0.id == messageID }) else { return }
+        discussions[d].messages[m].text += delta
+        discussions[d].updatedAt = Date()
+        save()
+    }
+
+    /// Ends a streamed message. A cancelled stream that never produced a token
+    /// removes its placeholder so the chat doesn't keep an empty bubble.
+    func finishMessage(_ messageID: UUID, in discussionID: UUID, removingIfEmpty: Bool = true) {
+        guard let d = discussionIndex(for: discussionID),
+              let m = discussions[d].messages.firstIndex(where: { $0.id == messageID }) else { return }
+        if removingIfEmpty, discussions[d].messages[m].text.isEmpty {
+            discussions[d].messages.remove(at: m)
+        } else {
+            discussions[d].updatedAt = Date()
+        }
+        save()
+    }
+
     /// Opens a discussion from the sidebar.
     func open(id: UUID) {
         guard discussions.contains(where: { $0.id == id && !$0.isArchived }) else { return }

@@ -1,28 +1,35 @@
 import Foundation
 
 /// One message in an AI chat discussion.
-public struct ChatMessage: Hashable, Codable, Sendable {
+///
+/// `id` gives the row — and a streaming reply — a stable identity (the list
+/// used to key rows by position); older archives decode without one and get a
+/// fresh id.
+public struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
     public enum Role: String, Codable, Sendable {
         case user
         case assistant
     }
 
+    public var id: UUID
     public var role: Role
     public var text: String
     public var createdAt: Date
 
-    public init(role: Role, text: String, createdAt: Date = Date()) {
+    public init(id: UUID = UUID(), role: Role, text: String, createdAt: Date = Date()) {
+        self.id = id
         self.role = role
         self.text = text
         self.createdAt = createdAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case role, text, createdAt
+        case id, role, text, createdAt
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         role = try container.decodeIfPresent(Role.self, forKey: .role) ?? .user
         text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()

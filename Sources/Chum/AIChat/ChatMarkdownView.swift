@@ -1,5 +1,68 @@
+import AppKit
 import SwiftUI
 import ChumCore
+
+/// A fenced code block: language label and a copy button in a header strip,
+/// code scrolling horizontally (line breaks the model produced stay
+/// meaningful).
+struct CodeBlockView: View {
+    let language: String?
+    let code: String
+
+    @State private var copied = false
+    @State private var hovered = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(language?.isEmpty == false ? language! : "code")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .textCase(.uppercase)
+                Spacer(minLength: 0)
+                if hovered || copied {
+                    Button(action: copy) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(copied ? "Copied" : "Copy code")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.primary.opacity(0.04))
+
+            Divider().opacity(0.5)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(code)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .padding(10)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.05)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(Color.primary.opacity(0.12))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .onHover { hovered = $0 }
+    }
+
+    private func copy() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(code, forType: .string)
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            copied = false
+        }
+    }
+}
 
 /// One parsed markdown block in an assistant chat bubble. Headings, lists,
 /// quotes, and code fences get their own layout; inline styling (bold,
@@ -37,21 +100,8 @@ struct ChatMarkdownBlock: View {
                 }
             }
 
-        case .codeBlock(_, let code):
-            // Code scrolls horizontally instead of wrapping — line breaks
-            // the model produced stay meaningful.
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(code)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(10)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color.secondary.opacity(0.15))
-            )
+        case .codeBlock(let language, let code):
+            CodeBlockView(language: language, code: code)
 
         case .blockQuote(let text):
             HStack(alignment: .top, spacing: 8) {

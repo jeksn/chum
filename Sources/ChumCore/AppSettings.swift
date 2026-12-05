@@ -135,4 +135,9 @@ public enum AppSettings {
     public static var aiModel: String {
         UserDefaults.standard.string(forKey: aiModelKey) ?? ""
     }
+
+    public static func setAIModel(_ model: String) {
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.set(trimmed, forKey: aiModelKey)
+    }
 }

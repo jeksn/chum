@@ -325,6 +325,14 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// and recorded in Settings, so this hands off to that tab. Clears any
     /// pending selection so the tab opens on the plain list rather than
     /// jumping to whatever the last "Add as Shortcut" handoff selected.
+    /// Settings → AI Chat: the composer's model chip hands off here for free
+    /// text model ids.
+    func openAISettings() {
+        close()
+        SettingsWindow.pendingSection = .aiChat
+        NotificationCenter.default.post(name: .openSettings, object: nil)
+    }
+
     func openShortcutsSettings() {
         close()
         SettingsWindow.pendingShortcutID = nil
@@ -654,7 +662,13 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 }
                 switch event.keyCode {
                 case 53:
-                    self.handleEscape()
+                    // Esc stops a running reply first; only then is it launcher
+                    // navigation (tool → tools panel → close).
+                    if self.viewModel.chatSending {
+                        self.viewModel.stopChatResponse()
+                    } else {
+                        self.handleEscape()
+                    }
                     return nil
                 case 48:
                     self.handleEscape()
