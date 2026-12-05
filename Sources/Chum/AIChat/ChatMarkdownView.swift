@@ -163,6 +163,29 @@ private struct MarkdownText: View {
     }
 
     var body: some View {
-        Text(ChatMarkdown.inlineAttributedString(text))
+        Text(MarkdownInlineCache.attributed(text))
+    }
+}
+
+/// Inline (bold/italic/code/link) attributed strings, cached by source text.
+/// `ChatMarkdown.inlineAttributedString` ran on every body evaluation of every
+/// block — a long conversation paid it dozens of times per render, and that
+/// cost landed on the main thread when opening AI Chat (blocking the panel
+/// animation's start).
+enum MarkdownInlineCache {
+    private static var cache: [String: AttributedString] = [:]
+    private static var order: [String] = []
+    private static let limit = 400
+
+    static func attributed(_ text: String) -> AttributedString {
+        if let cached = cache[text] { return cached }
+        let attributed = ChatMarkdown.inlineAttributedString(text)
+        cache[text] = attributed
+        order.append(text)
+        if order.count > limit {
+            let evicted = order.removeFirst()
+            cache[evicted] = nil
+        }
+        return attributed
     }
 }

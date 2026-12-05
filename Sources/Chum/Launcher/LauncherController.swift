@@ -565,10 +565,14 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
         // Large jumps (tool switches, the options modal, expanding the chat)
         // animate; result rows and composer growth snap so typing tracks the
-        // content without an animation restart on every keystroke.
+        // content without an animation restart on every keystroke. The Text
+        // Transformer never animates: it hides the panel while it reads the
+        // selection (pasteboard fallback) and its state arrives in stages, so
+        // an animation there just restarts and wobbles — snap instead.
         let isLargeJump = abs(target.height - panel.frame.height) > 60
             || abs(target.width - panel.frame.width) > 60
-        if panel.isVisible, isLargeJump {
+        let animates = viewModel.selectedCategory != .textTransformer
+        if panel.isVisible, isLargeJump, animates {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.18
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
