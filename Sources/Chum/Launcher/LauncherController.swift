@@ -18,6 +18,11 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private var resizeCancellable: AnyCancellable?
     private var appsUpdateObserver: NSObjectProtocol?
     private var aliasesUpdateObserver: NSObjectProtocol?
+    /// The panel's top edge in screen coordinates, captured when it opens.
+    /// Every resize anchors to it (the panel grows/shrinks downward), so the
+    /// search field — which sits at the top — cannot drift while switching
+    /// tools.
+    private var panelTop: CGFloat?
     private var lastTargetFrame: NSRect?
     private var applyingContentSize = false
     /// The content's last reported ideal size, tagged with its category.
@@ -73,6 +78,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// state first left the panel at bare-search height until the content's
     /// geometry caught up.
     func show(_ category: LauncherViewModel.Category? = nil) {
+        // Re-anchor on the screen the panel is about to open on.
+        panelTop = nil
         // A fresh open derives the height from the content again; a switch
         // while the panel is already up keeps the current height so the new
         // category can animate to its own.
@@ -589,10 +596,16 @@ final class LauncherController: NSObject, NSWindowDelegate {
         let alignedWidth = (width * scale).rounded() / scale
         let alignedHeight = (height * scale).rounded() / scale
         let x = visible.midX - alignedWidth / 2
-        // Never target below the visible frame: a panel taller than the
-        // 32% slot pushed y negative and AppKit clamped the window to the
-        // bottom edge of the screen.
-        let y = max(visible.minY, visible.maxY - visible.height * 0.32 - alignedHeight)
+        // The top edge is fixed for the panel's lifetime: deriving it from the
+        // requested height (top = maxY - 32% - height) re-derived it on every
+        // frame of a height animation, and any mismatch between the requested
+        // and applied height nudged the whole panel — the search box visibly
+        // shifted when switching tools.
+        let top = panelTop ?? (visible.maxY - visible.height * 0.32)
+        // Never target below the visible frame: a panel taller than the 32%
+        // slot pushed y negative and AppKit clamped the window to the bottom
+        // edge of the screen.
+        let y = max(visible.minY, top - alignedHeight)
         let alignedX = (x * scale).rounded() / scale
         let alignedY = (y * scale).rounded() / scale
         return NSRect(x: alignedX, y: alignedY, width: alignedWidth, height: alignedHeight)

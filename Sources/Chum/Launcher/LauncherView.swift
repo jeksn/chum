@@ -387,9 +387,9 @@ struct LauncherView: View {
                 }
                 .padding(.vertical, 4)
             }
-            .frame(maxHeight: 450)
+            .frame(maxHeight: 520)
         }
-        .frame(width: 220)
+        .frame(width: 240)
     }
 
     private func noteRow(_ note: Note, archived: Bool) -> some View {
@@ -429,10 +429,10 @@ struct LauncherView: View {
                     get: { notesStore.currentNote?.text ?? "" },
                     set: { notesStore.updateCurrentNote(text: $0) }
                 ))
-                .font(.system(size: 14))
+                .font(.system(size: 15))
                 .scrollContentBackground(.hidden)
                 .focused($editorFocused)
-                .frame(height: 420)
+                .frame(height: 480)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 if noteText.isEmpty {
@@ -450,14 +450,14 @@ struct LauncherView: View {
 
             HStack(spacing: 16) {
                 Text("⌘N New")
-                    .font(.caption)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.tertiary)
 
                 Spacer()
 
                 if confirmDelete {
                     Text("Delete note?")
-                        .font(.caption)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Button {
@@ -536,11 +536,11 @@ struct LauncherView: View {
                         if let chatError = viewModel.chatError {
                             Divider()
                             Text(chatError)
-                                .font(.caption)
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.red)
                                 .lineLimit(1)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         Divider()
@@ -550,12 +550,12 @@ struct LauncherView: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkles")
-                        .font(.system(size: 20))
+                        .font(.system(size: 22))
                         .foregroundStyle(.secondary)
                     Text("AI Chat")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                     Text("Add your provider and API key in Settings → AI Chat to start chatting.")
-                        .font(.caption)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.tertiary)
                         .multilineTextAlignment(.center)
                 }
@@ -577,10 +577,13 @@ struct LauncherView: View {
     private var chatHeader: some View {
         HStack(spacing: 12) {
             Text(chatStore.currentDiscussion?.title ?? "New chat")
-                .font(.caption)
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
+            // The model picker belongs to the conversation — in the header,
+            // where Raycast/Claude put it, not squeezed into the composer.
+            modelPicker
             if !chatStore.currentMessages.isEmpty {
                 Button {
                     copyTranscript()
@@ -611,8 +614,8 @@ struct LauncherView: View {
             .buttonStyle(.plain)
             .help(viewModel.chatExpanded ? "Compact view" : "Expand for longer conversations")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
     }
 
     /// The persistent discussions sidebar — the old Cmd+P history list, now
@@ -643,9 +646,9 @@ struct LauncherView: View {
                 }
                 .padding(.vertical, 4)
             }
-            .frame(maxHeight: 450)
+            .frame(maxHeight: 520)
         }
-        .frame(width: 220)
+        .frame(width: 240)
     }
 
     private func discussionRow(_ discussion: ChatDiscussion, archived: Bool) -> some View {
@@ -686,17 +689,17 @@ struct LauncherView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
     }
 
     private func sidebarHeaderTab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
                 .background(
                     Capsule().fill(selected ? Color.chumBlue.opacity(0.18) : Color.clear)
                 )
@@ -706,7 +709,7 @@ struct LauncherView: View {
 
     private func sidebarEmpty(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .font(.system(size: 12.5))
             .foregroundStyle(.tertiary)
             .padding(16)
     }
@@ -728,13 +731,13 @@ struct LauncherView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 chatMessageList
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 14)
             }
             // Fixed at the normal size when compact (an empty chat keeps the
             // panel launcher-sized instead of collapsing), ~80% of the
             // viewport when expanded.
-            .frame(minHeight: 380, maxHeight: viewModel.chatExpanded ? 10000 : 380)
+            .frame(minHeight: 440, maxHeight: viewModel.chatExpanded ? 10000 : 440)
             .onChange(of: chatStore.discussions) { _ in
                 scrollToBottom(proxy)
             }
@@ -777,18 +780,17 @@ struct LauncherView: View {
     /// send/stop button — the whole chat's state visible in one row.
     private var chatInputRow: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            modelChip
             // Vertical axis: the draft grows with Shift+Return newlines
             // (and wrapping), up to six lines before it starts scrolling.
             TextField("Message…", text: $viewModel.chatInput, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.system(size: 14.5))
                 .lineLimit(1...6)
                 .focused($chatFocused)
             sendStopButton
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(Color.secondary.opacity(0.07))
@@ -803,9 +805,9 @@ struct LauncherView: View {
         .padding(.vertical, 8)
     }
 
-    /// Provider · model, pickable inline. Writes the same `aiModel` setting the
-    /// Settings field edits, so both stay in sync.
-    private var modelChip: some View {
+    /// The model picker in the chat header. Writes the same `aiModel` setting
+    /// the Settings field edits, so both stay in sync.
+    private var modelPicker: some View {
         Menu {
             ForEach(ChatService.models(for: AppSettings.aiProvider), id: \.self) { id in
                 Button {
@@ -823,23 +825,25 @@ struct LauncherView: View {
                 LauncherController.shared.openAISettings()
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Circle()
                     .fill(Color.chumBlue)
-                    .frame(width: 5, height: 5)
+                    .frame(width: 6, height: 6)
                 Text(viewModel.chatModel)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 118, alignment: .leading)
+                    .frame(maxWidth: 170, alignment: .leading)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 7, weight: .bold))
+                    .font(.system(size: 8, weight: .semibold))
             }
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(Color.secondary.opacity(0.10)))
-            .padding(.bottom, 1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.secondary.opacity(0.10))
+            )
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -890,12 +894,12 @@ struct LauncherView: View {
             case .noSelection:
                 VStack(spacing: 6) {
                     Image(systemName: "textformat")
-                        .font(.system(size: 20))
+                        .font(.system(size: 22))
                         .foregroundStyle(.secondary)
                     Text("Nothing selected")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                     Text("Select text in any app, then open Text Transformer")
-                        .font(.caption)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.tertiary)
                 }
                 .padding(24)
@@ -905,12 +909,12 @@ struct LauncherView: View {
                 if viewModel.transforms.isEmpty {
                     VStack(spacing: 6) {
                         Image(systemName: "textformat")
-                            .font(.system(size: 20))
+                            .font(.system(size: 22))
                             .foregroundStyle(.secondary)
                         Text("No transformations enabled")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 15, weight: .medium))
                         Text("Enable them in Settings → Text Transformer")
-                            .font(.caption)
+                            .font(.system(size: 12.5))
                             .foregroundStyle(.tertiary)
                     }
                     .padding(24)
@@ -918,10 +922,10 @@ struct LauncherView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Selected text")
-                            .font(.caption)
+                            .font(.system(size: 12.5))
                             .foregroundStyle(.tertiary)
                         Text(singleLinePreview(viewModel.transformerText))
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.system(size: 13, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -965,7 +969,7 @@ struct LauncherView: View {
 
                     HStack {
                         Text("Return replaces the selection")
-                            .font(.caption)
+                            .font(.system(size: 12.5))
                             .foregroundStyle(.tertiary)
                         Spacer()
                     }
@@ -1063,8 +1067,8 @@ struct ChatBubbleView: View {
                 // and it keeps code blocks aligned); the user keeps a compact
                 // pill so the conversation reads at a glance.
                 messageContent
-                    .padding(.horizontal, message.role == .user ? 11 : 0)
-                    .padding(.vertical, message.role == .user ? 7 : 0)
+                    .padding(.horizontal, message.role == .user ? 13 : 0)
+                    .padding(.vertical, message.role == .user ? 9 : 0)
                     .background(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(message.role == .user
@@ -1104,7 +1108,7 @@ struct ChatBubbleView: View {
                         TypingDots()
                     } else {
                         Text(message.text)
-                            .font(.system(size: 13))
+                            .font(.system(size: 14.5))
                             .lineLimit(nil)
                             .textSelection(.enabled)
                         StreamingCaret()
@@ -1116,13 +1120,13 @@ struct ChatBubbleView: View {
                         ChatMarkdownBlock(block: block)
                     }
                 }
-                .font(.system(size: 13))
+                .font(.system(size: 14.5))
                 .lineLimit(nil)
                 .textSelection(.enabled)
             }
         } else {
             Text(message.text)
-                .font(.system(size: 13))
+                .font(.system(size: 14.5))
                 .lineLimit(nil)
         }
     }
@@ -1137,7 +1141,7 @@ private struct TypingDots: View {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
                     .fill(Color.secondary.opacity(0.75))
-                    .frame(width: 5, height: 5)
+                    .frame(width: 6, height: 6)
                     .scaleEffect(animating ? 1 : 0.6)
                     .opacity(animating ? 1 : 0.45)
                     .animation(
@@ -1160,7 +1164,7 @@ private struct StreamingCaret: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 1)
             .fill(Color.secondary.opacity(0.8))
-            .frame(width: 2, height: 13)
+            .frame(width: 2, height: 15)
             .opacity(visible ? 1 : 0)
             .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: visible)
             .onAppear { visible.toggle() }
@@ -1175,15 +1179,15 @@ struct ChatDiscussionRowView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "bubble.left")
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-                .frame(width: 16, height: 16)
+                .frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(discussion.title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                 Text(discussion.updatedAt.rowDateLabel)
-                    .font(.caption2)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -1251,15 +1255,15 @@ struct NoteRowView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "note.text")
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-                .frame(width: 16, height: 16)
+                .frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(note.excerpt.isEmpty ? "Empty note" : note.excerpt)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                 Text(note.updatedAt.rowDateLabel)
-                    .font(.caption2)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }

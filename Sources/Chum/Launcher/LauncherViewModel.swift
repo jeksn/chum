@@ -1054,7 +1054,9 @@ final class LauncherViewModel: ObservableObject {
     /// the view frames its content with it.
     static func panelWidth(for category: Category) -> CGFloat {
         switch category {
-        case .scratchpad, .aiChat: return 840
+        // The sidebar tools widen for their 240pt sidebar and roomier text;
+        // the search panel keeps its compact Spotlight-ish width.
+        case .scratchpad, .aiChat: return 940
         default: return 640
         }
     }
