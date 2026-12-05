@@ -31,13 +31,22 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// tools.
     private var panelTop: CGFloat?
     private var lastTargetFrame: NSRect?
-    private var applyingContentSize = false
-    /// The content's last reported ideal size, tagged with its category.
-    private var lastIntrinsic: LauncherIntrinsicSize?
-    /// The content's last reported laid-out size. The window follows it on
-    /// every change (see `contentSizeDidChange`), so the panel's size and the
-    /// material's size are the same number by construction.
-    private var lastContentSize: CGSize?
+    private weak var hostingView: NSHostingView<LauncherView>?
+    private var resizeScheduled = false
+    private var lastLayoutSignature: LayoutSignature?
+
+    /// Everything that affects the panel's size. Selection and hover changes
+    /// don't, so they skip the (layout-forcing) fittingSize measurement.
+    private struct LayoutSignature: Equatable {
+        let category: LauncherViewModel.Category
+        let sectionTitles: [String]
+        let rowCount: Int
+        let transformerState: LauncherViewModel.TransformerState
+        let chatExpanded: Bool
+        let chatInput: String
+        let chatError: String?
+        let optionsOpen: Bool
+    }
 
     override private init() {
         super.init()
@@ -90,9 +99,6 @@ final class LauncherController: NSObject, NSWindowDelegate {
         // A fresh open derives the height from the content again; a switch
         // while the panel is already up keeps the current height so the new
         // category can animate to its own.
-        if panel?.isVisible != true {
-            viewModel.panelHeight = nil
-        }
         target = WindowManipulator.frontmostWindow()
         viewModel.items = makeItems()
         viewModel.reset()
@@ -104,20 +110,21 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
 
         let panel = ensurePanel()
+        (panel.contentView as? LauncherSurfaceView)?.refresh()
         // A stale frame from the previous session (e.g. a one-row search
         // result) must never leak into this open.
+        lastLayoutSignature = nil
         lastTargetFrame = nil
-        measureAndFit()
+        resizePanelToFit()
         panel.makeKeyAndOrderFront(nil)
-        // The sync measurement above can reflect the PRE-change layout when
-        // the panel already existed (the hosting view hadn't applied the
-        // reset/category switch yet) — the clipboard-hotkey "opens on an
-        // empty search box" symptom. Once the panel is visible the content's
-        // own geometry callback is authoritative, so this is only a fallback
-        // for the first frame.
+        // The measurement above can reflect the PRE-change layout when the
+        // panel already existed (SwiftUI applies the reset/category switch a
+        // turn later) — the "opens on an empty search box" symptom. Re-measure
+        // once with the settled layout.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.panel?.isVisible == true else { return }
-            self.measureAndFit()
+            self.lastLayoutSignature = nil
+            self.resizePanelToFit()
         }
     }
 
@@ -478,14 +485,19 @@ final class LauncherController: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
 
+        // The surface (blur, darkening, hairline, corners) is the window's,
+        // so the panel's visible geometry IS the window frame — the thing the
+        // resize animation moves. See LauncherSurfaceView.
+        let surface = LauncherSurfaceView()
+        panel.contentView = surface
+
         let hostingView = NSHostingView(
             rootView: LauncherView(viewModel: viewModel) { [weak self] item in
                 self?.handle(item)
             }
         )
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
-        panel.contentView = hostingView
-
+        surface.addContentView(hostingView)
+        self.hostingView = hostingView
         self.panel = panel
         installKeyMonitor()
         observeContentChanges()
@@ -494,80 +506,78 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     private func observeContentChanges() {
         resizeCancellable = viewModel.objectWillChange.sink { [weak self] _ in
-            // The options modal is an overlay: it doesn't change the content
-            // size, but a short results list still has to grow to the modal's
-            // minimum. Re-derive from the last intrinsic measurement (no new
-            // measurement — the content itself drives every other resize).
-            guard let self else { return }
+            // One input change fires objectWillChange several times (query,
+            // selection, results); coalesce them into a single resize pass.
+            guard let self, !self.resizeScheduled else { return }
+            self.resizeScheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                if let report = self.lastIntrinsic {
-                    self.setPanelHeight(self.clampContentHeight(report.size.height))
-                } else {
-                    self.measureAndFit()
+                self.resizeScheduled = false
+                // The measurement can lag one turn behind the state change
+                // (SwiftUI applies it a turn later); a pass that came up with
+                // the previous frame re-measures once after the layout has
+                // settled. A pass that measured the real content no-ops
+                // through the signature cache.
+                if self.resizePanelToFit() {
+                    DispatchQueue.main.async { self.resizePanelToFit() }
                 }
             }
         }
     }
 
-    /// The content's ideal size (tagged with the category it was rendered
-    /// for). Reports for the outgoing category are ignored: SwiftUI applies a
-    /// switch a turn later, and animating to that stale height first is what
-    /// made the panel resize twice.
-    func contentIntrinsicSizeDidChange(_ report: LauncherIntrinsicSize) {
-        guard report.category == viewModel.selectedCategory else { return }
-        lastIntrinsic = report
-        setPanelHeight(clampContentHeight(report.size.height))
-    }
+    /// Measures the content and moves the window to it. Returns true when the
+    /// pass produced the previous frame with a NEW signature — the layout had
+    /// not caught up yet, so the caller re-checks once.
+    @discardableResult
+    private func resizePanelToFit() -> Bool {
+        guard let panel, let hostingView else { return false }
 
-    /// Panel height changes snap, except for large jumps (mode switches, the
-    /// expanded chat, the options modal) which ease — running a 0.2s
-    /// animation for every result row would make typing feel laggy.
-    private func setPanelHeight(_ height: CGFloat) {
-        guard let current = viewModel.panelHeight else {
-            viewModel.panelHeight = height
-            return
+        let signature = LayoutSignature(
+            category: viewModel.selectedCategory,
+            sectionTitles: viewModel.sections.map(\.title),
+            rowCount: viewModel.filtered.count,
+            transformerState: viewModel.transformerState,
+            chatExpanded: viewModel.chatExpanded,
+            chatInput: viewModel.chatInput,
+            chatError: viewModel.chatError,
+            optionsOpen: viewModel.optionsItemID != nil
+        )
+        if signature == lastLayoutSignature, lastTargetFrame != nil { return false }
+
+        // The Text Transformer briefly shows a "reading selection" state
+        // before it knows whether there is one. Sizing to that transient
+        // (then to the result) restarted the resize twice and read as a
+        // wobble — wait for the real state to arrive.
+        if viewModel.selectedCategory == .textTransformer,
+           viewModel.transformerState == .capturing {
+            return false
         }
-        // Never re-assign an unchanged value: `panelHeight` is @Published and
-        // the observer below runs on every change, which would spin.
-        guard abs(current - height) > 0.5 else { return }
-        if abs(current - height) > 60 {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                viewModel.panelHeight = height
+
+        let fittingSize = hostingView.fittingSize
+        let height = clampContentHeight(fittingSize.height)
+        guard let target = targetFrame(
+            width: LauncherViewModel.panelWidth(for: viewModel.selectedCategory),
+            height: height
+        ) else { return false }
+        guard target != lastTargetFrame else { return true }
+        lastLayoutSignature = signature
+        lastTargetFrame = target
+
+        // Large jumps (tool switches, the options modal, expanding the chat)
+        // animate; result rows and composer growth snap so typing tracks the
+        // content without an animation restart on every keystroke.
+        let isLargeJump = abs(target.height - panel.frame.height) > 60
+            || abs(target.width - panel.frame.width) > 60
+        if panel.isVisible, isLargeJump {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                panel.animator().setFrame(target, display: true)
             }
         } else {
-            viewModel.panelHeight = height
+            panel.setFrame(target, display: true)
         }
-    }
-
-    /// The content's laid-out size, reported by `LauncherView` on every change
-    /// — including each frame of a SwiftUI size animation.
-    ///
-    /// The window follows it instead of animating its own frame. One clock
-    /// (SwiftUI) animates the material and the content together; the previous
-    /// design animated the window with `NSAnimationContext` while SwiftUI
-    /// animated the content, so during a category switch the window lagged the
-    /// material (clipping its corners/edges) and the shadow trailed both —
-    /// which read as a glitchy jump into the sidebar tools.
-    func contentSizeDidChange(_ size: CGSize) {
-        lastContentSize = size
-        // Resizing the window re-lays out the hosting view synchronously; the
-        // guard keeps that from re-entering through the same preference.
-        guard !applyingContentSize else { return }
-        applyingContentSize = true
-        defer { applyingContentSize = false }
-        applyContentSize(size)
-    }
-
-    private func applyContentSize(_ size: CGSize) {
-        guard let panel, panel.isVisible else { return }
-        guard let target = targetFrame(width: size.width, height: clampContentHeight(size.height)) else { return }
-        guard target != lastTargetFrame else { return }
-        lastTargetFrame = target
-        // `display: true` keeps the material and the window's shadow in step
-        // with the frame during an animation; skipping the display pass lets a
-        // frame of stale pixels show through at the edges.
-        panel.setFrame(target, display: true)
+        return false
     }
 
     /// The height the panel may take for the current content: capped for the
@@ -584,20 +594,6 @@ final class LauncherController: NSObject, NSWindowDelegate {
             height = max(height, 320)
         }
         return height
-    }
-
-    /// Preflight measurement, used only while the panel is hidden (`show()`,
-    /// `prewarm()`): there is no visible content geometry to follow yet, and
-    /// opening at the previous session's size would flash the wrong frame.
-    private func measureAndFit() {
-        guard let panel, let hostingView = panel.contentView as? NSHostingView<LauncherView> else { return }
-        let fittingSize = hostingView.fittingSize
-        guard let target = targetFrame(
-            width: LauncherViewModel.panelWidth(for: viewModel.selectedCategory),
-            height: clampContentHeight(fittingSize.height)
-        ) else { return }
-        lastTargetFrame = target
-        panel.setFrame(target, display: true)
     }
 
     private func targetFrame(width: CGFloat, height: CGFloat) -> NSRect? {

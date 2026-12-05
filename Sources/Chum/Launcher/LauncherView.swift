@@ -7,7 +7,6 @@ struct LauncherView: View {
     @ObservedObject var viewModel: LauncherViewModel
     let onSelect: (LauncherItem) -> Void
     @ObservedObject private var notesStore = NotesStore.shared
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var chatStore = ChatStore.shared
 
     @FocusState private var isFocused: Bool
@@ -18,21 +17,20 @@ struct LauncherView: View {
     @State private var confirmDelete = false
     @State private var chatHasKey = false
     @State private var chatCopied = false
+    /// Opacity of the content; drops to 0 and fades back in on a tool switch
+    /// (the only SwiftUI animation — the panel resize is the window's).
+    @State private var contentOpacity: Double = 1
 
     var body: some View {
         VStack(spacing: 0) {
             if viewModel.selectedCategory == .textTransformer {
                 transformerTool
-                    .transition(.toolSwitch)
             } else if viewModel.selectedCategory == .aiChat {
                 aiChatTool
-                    .transition(.toolSwitch)
             } else if viewModel.selectedCategory == .scratchpad {
                 scratchpad
-                    .transition(.toolSwitch)
             } else {
                 searchField
-                    .transition(.toolSwitch)
 
                 if !viewModel.filtered.isEmpty {
                     Divider()
@@ -98,74 +96,14 @@ struct LauncherView: View {
                 : nil,
             alignment: .top
         )
-        // Keep the root at its ideal height instead of filling the window:
-        // the content is authoritative for the panel's size, and a flexible
-        // root would just echo the window's height back out (the panel would
-        // never grow or shrink). The window clips the content while it
-        // catches up, which is a frame at most.
-        .fixedSize(horizontal: false, vertical: true)
-        // Report the ideal size (tagged with the category it was rendered
-        // for) so the controller can animate the panel height — and ignore a
-        // report that still belongs to the outgoing content.
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(
-                    key: LauncherIntrinsicSizeKey.self,
-                    value: LauncherIntrinsicSize(
-                        category: viewModel.selectedCategory,
-                        size: proxy.size
-                    )
-                )
-            }
-        )
-        .onPreferenceChange(LauncherIntrinsicSizeKey.self) { report in
-            guard report.size.width > 0, report.size.height > 0 else { return }
-            LauncherController.shared.contentIntrinsicSizeDidChange(report)
+        // Fade the new content in on a tool switch. The resize itself is the
+        // window's animation (LauncherController) — SwiftUI must not animate
+        // geometry too, or the two clocks clip each other.
+        .opacity(contentOpacity)
+        .onChange(of: viewModel.selectedCategory) { _ in
+            contentOpacity = 0
+            withAnimation(.easeOut(duration: 0.15)) { contentOpacity = 1 }
         }
-        // The panel height the controller animates to. `nil` means "use the
-        // content's ideal height" (the first frame of an open).
-        .frame(height: viewModel.panelHeight, alignment: .top)
-        .clipped()
-        .animation(.easeInOut(duration: 0.2), value: viewModel.selectedCategory)
-        // Report the animated frame (every intermediate frame included) so the
-        // window tracks it. The window never animates on its own clock: one
-        // motion, no clipping.
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: LauncherContentSizeKey.self, value: proxy.size)
-            }
-        )
-        .onPreferenceChange(LauncherContentSizeKey.self) { size in
-            guard size.width > 0, size.height > 0 else { return }
-            LauncherController.shared.contentSizeDidChange(size)
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                // Dark mode uses the thicker material - genuinely darker
-                // (Spotlight-like) while keeping its own translucency.
-                // Light mode stays on the regular material; a darkening
-                // overlay there read as flat grey and killed the
-                // see-through effect in both modes.
-                .fill(colorScheme == .dark ? .thickMaterial : .regularMaterial)
-                .overlay(
-                    // Dark surface: Raycast-like near-black translucency. The
-                    // tint is neutral black — the reverted experiment used a
-                    // warm coal that read brown.
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.black.opacity(colorScheme == .dark ? 0.28 : 0))
-                )
-                .opacity(AppSettings.launcherSlightTransparency ? 0.85 : 1.0)
-                .overlay(
-                    // Hairline edge: the single biggest "finished" tell.
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(
-                            colorScheme == .dark
-                                ? Color.white.opacity(0.10)
-                                : Color.black.opacity(0.10),
-                            lineWidth: 1
-                        )
-                )
-        )
         .overlay {
             if let item = viewModel.optionsItem {
                 optionsModal(item)
@@ -1006,38 +944,10 @@ struct LauncherView: View {
     }
 }
 
-/// The content's ideal size plus the category it was rendered for: the
-/// controller animates the panel height from this, and ignores a report that
-/// belongs to the outgoing category (SwiftUI applies the switch a turn later).
-struct LauncherIntrinsicSize: Equatable {
-    let category: LauncherViewModel.Category
-    let size: CGSize
-}
-
-struct LauncherIntrinsicSizeKey: PreferenceKey {
-    static let defaultValue = LauncherIntrinsicSize(category: .all, size: .zero)
-    static func reduce(value: inout LauncherIntrinsicSize, nextValue: () -> LauncherIntrinsicSize) {
-        value = nextValue()
-    }
-}
-
-/// The launcher content's laid-out (animated) size, forwarded to
-/// `LauncherController` so the panel window follows it
-/// (`contentSizeDidChange`) instead of animating a frame of its own.
-struct LauncherContentSizeKey: PreferenceKey {
-    static let defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        value = nextValue()
-    }
-}
-
 extension AnyTransition {
-    /// The tool-category switch: a plain opacity crossfade — the native
-    /// macOS pattern for switching content panes. Deliberately no blur (a
-    /// live CI filter per frame stutters), no scale (the panel resize is
-    /// the one motion). 0.2s matches the content's own size animation; the
-    /// window follows the content's geometry, so there is no second clock
-    /// to keep in sync.
+    /// The content fade used when a tool opens (the panel resize is the
+    /// window's animation; the content only fades). Deliberately no blur (a
+    /// live CI filter per frame stutters) and no scale.
     static var toolSwitch: AnyTransition {
         .opacity
     }
@@ -1124,7 +1034,7 @@ struct ChatBubbleView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(ChatMarkdown.blocks(from: message.text).enumerated()), id: \.offset) { _, block in
+                    ForEach(Array(ChatMarkdownCache.blocks(for: message).enumerated()), id: \.offset) { _, block in
                         ChatMarkdownBlock(block: block)
                     }
                 }
@@ -1137,6 +1047,30 @@ struct ChatBubbleView: View {
                 .font(.system(size: 14.5))
                 .lineLimit(nil)
         }
+    }
+}
+
+/// Parsed markdown blocks per message. `ChatBubbleView.body` used to re-parse
+/// the whole reply on every render (including every frame of the streaming
+/// tail and of a panel resize) — a long conversation made switching into AI
+/// Chat block the main thread for ~100–300 ms. Messages are immutable once
+/// streamed, so the block list is cached by id + text fingerprint.
+enum ChatMarkdownCache {
+    private static var cache: [String: [ChatMarkdown.Block]] = [:]
+    private static var order: [String] = []
+    private static let limit = 200
+
+    static func blocks(for message: ChatMessage) -> [ChatMarkdown.Block] {
+        let key = "\(message.id.uuidString)-\(message.text.count)-\(message.text.hashValue)"
+        if let cached = cache[key] { return cached }
+        let blocks = ChatMarkdown.blocks(from: message.text)
+        cache[key] = blocks
+        order.append(key)
+        if order.count > limit {
+            let evicted = order.removeFirst()
+            cache[evicted] = nil
+        }
+        return blocks
     }
 }
 
