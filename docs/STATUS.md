@@ -120,9 +120,16 @@ encode on every copy** — all on the main thread.
 - ✅ Clipboard archive + migration verified against the real history (numbers above)
   and by 6 new unit tests (legacy inline decode, v2 round-trip with blob lookup,
   no-inline-bytes, missing blob, GC keep set, garbage data).
-- ℹ️ Layout fix: the panel's top edge is now anchored at open (`panelTop`), so the
-  search field no longer drifts when switching tools — verified by polling the
-  window frame while cycling ⌘1..⌘9 (constant 357px across categories).
+- ℹ️ Transitions were rebuilt again (see `AGENTS.md` → sizing/transition model): the
+  surface moved into the window (`LauncherSurfaceView`), the hosting view is added
+  with autoresizing (a constrained one let Auto Layout resize the window
+  mid-render), the controller measures + animates the frame itself, and SwiftUI
+  only fades the content. Verified with a CGWindowList timeline while cycling
+  ⌘1..⌘9: sizes interpolate monotonically (640x410 → … → 940x537) and the top edge
+  stays at 357px. Known remaining hitch: entering AI Chat starts its animation
+  ~150–200 ms late because the first render still blocks the main thread
+  (`ChatMarkdownCache` cut it from ~300 ms); Text Transformer entries stall while
+  the AX selection read runs.
 - ℹ️ §2a's "no category is remembered" is superseded: closing on AI Chat or
   Scratchpad now resumes that tool on the next plain open
   (`LauncherController.lastWorkspaceCategory`); lookups still open on the tools
