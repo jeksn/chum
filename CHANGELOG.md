@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 — Tools panel, lighter clipboard (Dec 3, 2026)
 
 - **The launcher's tools panel is its home.** Opening the launcher always lands on the tools panel, and there is no cross-section search anymore: every tool (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum) searches only its own contents, and its search field says which. Typing in the tools panel still finds what you want — the tools, your enabled text transforms, your shortcuts, every installed app, and calculator results — ranked in one list by match quality, with aliases still ranking first on an exact hit
 - **New Shortcuts tool**: browse your shortcuts from the launcher (previously hotkey-only), most-used first, with "Add New Shortcut" handing off to Settings → Shortcuts

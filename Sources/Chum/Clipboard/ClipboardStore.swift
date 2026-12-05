@@ -154,24 +154,57 @@ final class ClipboardStore: ObservableObject {
             converted.imageData = png
             return converted
         }
-        write(migrated)
+        // Data-safety order: the v1 file stays the source of truth until every
+        // blob is on disk. Only then is a backup kept and the JSON rewritten
+        // — a failed blob write must never leave an archive pointing at a
+        // missing file (that would drop the image on the next launch).
+        guard writeBlobs(for: migrated) else { return items }
+        backUpLegacyArchive(data)
+        guard let encoded = try? ClipboardArchive.encode(migrated),
+              (try? encoded.write(to: fileURL, options: .atomic)) != nil else { return items }
+        collectGarbage(in: blobDirectory, keeping: ClipboardArchive.blobNames(in: migrated))
         return migrated
+    }
+
+    /// Writes the missing image blobs for `items`. Returns false when any write
+    /// failed, so callers can keep the previous archive instead of publishing a
+    /// JSON that references files that aren't there.
+    @discardableResult
+    private static func writeBlobs(for items: [ClipboardItem]) -> Bool {
+        let blobs = blobDirectory
+        for item in items where item.kind == .image {
+            guard let data = item.imageData else { continue }
+            let url = blobs.appendingPathComponent(ClipboardArchive.blobFileName(for: item.id))
+            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
+            do {
+                try data.write(to: url, options: .atomic)
+            } catch {
+                NSLog("Chum: could not write clipboard blob \(url.lastPathComponent): \(error)")
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Keeps the pre-migration history next to the new one, once, so a user
+    /// (or a bug report) can recover from a bad migration.
+    private static func backUpLegacyArchive(_ data: Data) {
+        let backup = directory.appendingPathComponent("clipboard.v1.bak.json")
+        guard !FileManager.default.fileExists(atPath: backup.path) else { return }
+        try? data.write(to: backup, options: .atomic)
     }
 
     /// Encodes the archive and (re)writes the image blobs it references.
     /// Reuses blobs already on disk, so the common save only encodes the
     /// small metadata JSON, and garbage-collects orphans.
     private static func write(_ items: [ClipboardItem]) {
-        let blobs = blobDirectory
-        for item in items where item.kind == .image {
-            guard let data = item.imageData else { continue }
-            let url = blobs.appendingPathComponent(ClipboardArchive.blobFileName(for: item.id))
-            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
-            try? data.write(to: url, options: .atomic)
-        }
+        // Never publish an archive whose blobs aren't on disk: leaving the
+        // previous JSON in place keeps the history readable, and the next save
+        // retries the blob.
+        guard writeBlobs(for: items) else { return }
         guard let encoded = try? ClipboardArchive.encode(items) else { return }
         try? encoded.write(to: fileURL, options: .atomic)
-        collectGarbage(in: blobs, keeping: ClipboardArchive.blobNames(in: items))
+        collectGarbage(in: blobDirectory, keeping: ClipboardArchive.blobNames(in: items))
     }
 
     private static func collectGarbage(in directory: URL, keeping referenced: Set<String>) {

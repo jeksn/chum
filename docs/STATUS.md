@@ -222,11 +222,16 @@ Known small cleanups:
   you add more docs, keep root `AGENTS.md` as the feature reference and
   `CHANGELOG.md` at the root (release convention) and link from here rather than
   duplicating.
-- The `## Unreleased` changelog section should become `v1.1.0` (or whatever tag) at
-  release time; the launcher restructure is user-facing enough to warrant a minor
-  bump.
-- Nothing in this change set needs a data migration beyond the clipboard one (which
-  runs itself on first load of a v1 `clipboard.json`).
+- The `CHANGELOG` section is now `v1.1.0` (Dec 3, 2026) — **awaiting the tag**. Pre-tag
+  checklist: bundled smoke test (`Scripts/dev.sh`), including copying an image and
+  relaunching to exercise the blob write + `flush()`, and a first launch against an
+  existing v1 `clipboard.json` to exercise the migration (it keeps a
+  `clipboard.v1.bak.json` next to the new file). Then
+  `git tag -a v1.1.0 -m "…" && git push origin v1.1.0` (CI builds the signed DMG and
+  creates the GitHub Release); `UpdateChecker` picks it up from `releases/latest`.
+- The clipboard migration is the only one in this release; it now keeps
+  `clipboard.v1.bak.json` and refuses to rewrite the archive if a blob write
+  failed, so a bad migration can't drop images.
 
 ### Environment note (unrelated to Chum — explains stray "error" dialogs)
 
