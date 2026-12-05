@@ -120,6 +120,9 @@ encode on every copy** — all on the main thread.
 - ✅ Clipboard archive + migration verified against the real history (numbers above)
   and by 6 new unit tests (legacy inline decode, v2 round-trip with blob lookup,
   no-inline-bytes, missing blob, GC keep set, garbage data).
+- ℹ️ Layout fix: the panel's top edge is now anchored at open (`panelTop`), so the
+  search field no longer drifts when switching tools — verified by polling the
+  window frame while cycling ⌘1..⌘9 (constant 357px across categories).
 - ❌ **AI streaming has not been run against a live provider from this machine** —
   the SSE framing is unit-tested and the request bodies carry `stream: true`, but the
   first real reply happens when you open the tool. Watch for: deltas landing in the
