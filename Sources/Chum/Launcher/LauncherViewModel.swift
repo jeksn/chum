@@ -743,6 +743,9 @@ final class LauncherViewModel: ObservableObject {
     func setChatModel(_ model: String) {
         AppSettings.setAIModel(model)
         chatModel = ChatService.displayModel
+        // The chip is a menu: picking from it takes focus off the composer,
+        // so hand the caret back instead of making the user click the field.
+        focusToken = UUID()
     }
 
     // MARK: - Text Transformer
