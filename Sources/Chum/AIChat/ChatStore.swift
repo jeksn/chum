@@ -17,7 +17,11 @@ final class ChatStore: ObservableObject {
     private static let currentDiscussionIDKey = "chatCurrentDiscussionID"
 
     @Published private(set) var discussions: [ChatDiscussion] = []
-    private var currentDiscussionID: UUID?
+    /// Published: opening a discussion from the sidebar doesn't touch
+    /// `discussions`, so without this the pane (and the row highlight) kept
+    /// rendering the previous conversation until some other event re-rendered
+    /// the view.
+    @Published private(set) var currentDiscussionID: UUID?
     private let fileURL: URL?
     private var saveDebounce: DispatchWorkItem?
 

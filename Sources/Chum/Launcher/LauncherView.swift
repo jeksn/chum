@@ -672,15 +672,38 @@ struct LauncherView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 14)
             }
+            // A fresh ScrollView per discussion: the offset survives a content
+            // swap, and a long chat left scrolled to the bottom made a shorter
+            // one render past its end — a blank pane that "took a while to
+            // load" (it only looked right after another scroll).
+            .id(chatStore.currentDiscussion?.id)
             // Fixed at the normal size when compact (an empty chat keeps the
             // panel launcher-sized instead of collapsing), ~80% of the
             // viewport when expanded.
             .frame(minHeight: 440, maxHeight: viewModel.chatExpanded ? 10000 : 440)
-            .onChange(of: chatStore.discussions) { _ in
-                scrollToBottom(proxy)
-            }
             .onAppear {
-                scrollToBottom(proxy)
+                scrollToBottomSoon(proxy)
+            }
+            // Streaming deltas and new messages both land here.
+            .onChange(of: chatStore.discussions) { _ in
+                scrollToBottomSoon(proxy)
+            }
+            .onChange(of: chatStore.currentDiscussionID) { _ in
+                scrollToBottomSoon(proxy)
+            }
+        }
+    }
+
+    /// Scrolls to the newest message after the (lazy) list has laid out.
+    /// A single `scrollTo` on appear can miss because the target row isn't
+    /// built yet, which left the latest message — and sometimes the whole
+    /// conversation — out of view.
+    private func scrollToBottomSoon(_ proxy: ScrollViewProxy) {
+        guard let last = chatStore.currentMessages.last else { return }
+        DispatchQueue.main.async {
+            proxy.scrollTo(last.id, anchor: .bottom)
+            DispatchQueue.main.async {
+                proxy.scrollTo(last.id, anchor: .bottom)
             }
         }
     }

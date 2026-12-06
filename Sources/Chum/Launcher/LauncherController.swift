@@ -616,12 +616,17 @@ final class LauncherController: NSObject, NSWindowDelegate {
         // and applied height nudged the whole panel — the search box visibly
         // shifted when switching tools.
         let top = panelTop ?? (visible.maxY - visible.height * 0.32)
-        // Never target below the visible frame: a panel taller than the 32%
-        // slot pushed y negative and AppKit clamped the window to the bottom
-        // edge of the screen.
-        let y = max(visible.minY, top - alignedHeight)
+        // The expanded chat is centred vertically (it grows both ways instead
+        // of only downward); anything taller than the anchor slot is centred
+        // too, so it can't hang off the bottom. Compacting returns to the
+        // anchored top.
+        let anchoredY = top - alignedHeight
+        let y = (viewModel.chatExpanded || anchoredY < visible.minY)
+            ? visible.midY - alignedHeight / 2
+            : anchoredY
+        let clampedY = max(y, visible.minY)
         let alignedX = (x * scale).rounded() / scale
-        let alignedY = (y * scale).rounded() / scale
+        let alignedY = (clampedY * scale).rounded() / scale
         return NSRect(x: alignedX, y: alignedY, width: alignedWidth, height: alignedHeight)
     }
 
