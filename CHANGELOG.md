@@ -1,33 +1,25 @@
 # Changelog
 
-## Unreleased
+## v1.2.0 — Quick AI, tools panel, snappier (Dec 5, 2026)
 
-- **AI Chat streams its answers** — replies appear token by token instead of landing all at once, with a typing pulse before the first one and a caret while text arrives; Esc (or the new stop button) stops a reply and keeps what arrived. The composer now carries a model chip you can switch inline, and a send/stop button
-- **Bigger, clearer tool views** — AI Chat and Scratchpad got roomier text, a wider sidebar, a taller editor and conversation area, and the chat's model picker moved into the chat header where it belongs
-- **The launcher remembers where you were** — closing it while in AI Chat or the Scratchpad reopens there (the ongoing conversation/note is the point of those tools); every lookup tool still opens on the tools panel, and stepping back to the panel with Esc clears the memory
-- **The Chum tool lists app-level actions only** — Settings, Clipboard History, Check for Updates and Quit; "Pick Color from Screen", "Add New Snippet" and "Add New Shortcut" were duplicates of rows that already lead their own tools
-- **Smoother tool switches** — the panel's material now belongs to the window, so a switch is one animation: the window frame eases to the new size (the content fades in) instead of the material, the window and the layout each chasing their own clock. Fixes the jump/clip/stall when opening AI Chat and the collapsed panel when switching into Text Transformer
 - **Quick AI** — type a question in the launcher and press ⌘↩ (or pick the "Ask AI" row) to get a streamed answer right there in the panel; ↵ copies it, ⌘↩ continues in AI Chat, Esc goes back to the search. No conversation is created unless you ask for it
-- **Spotlight-style home** — Settings → Launcher → "On open" can show just the search field instead of the tools panel; ↓ or Tab reveals the tools, Esc collapses back before closing
-- **AI Chat: switching conversations works instantly** — opening a discussion now updates the pane and the sidebar highlight immediately, the message list is reset per conversation, and it lands on the newest message instead of a blank pane left over from the previous scroll position
-- **Expanding the chat grows both ways** — the expanded panel is centred vertically instead of only extending downward
-- **Cheaper chat rendering** — replies' markdown (blocks and inline styling) is parsed once and cached; opening AI Chat no longer blocks for a beat before its panel animation starts
-- **Monochrome launcher accents** — row selection, hover, sidebar tabs, the chat bubble, the composer's focus ring and the send button are neutral white/ink tints now (Raycast-style) instead of blue; blue stays on the landing page and Settings' command preview
-- **Darker, tidier launcher** — the dark panel is a near-black surface with a hairline edge, row selection is a single quiet blue and hover is neutral, assistant replies run full-width instead of sitting in grey bubbles, and code blocks get a language label and a copy button
-- **AI Chat** now keeps stable message ids, so a streamed reply renders as its own row and long conversations don't re-key the list
-
-## v1.1.0 — Tools panel, lighter clipboard (Dec 3, 2026)
-
-- **The launcher's tools panel is its home.** Opening the launcher always lands on the tools panel, and there is no cross-section search anymore: every tool (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum) searches only its own contents, and its search field says which. Typing in the tools panel still finds what you want — the tools, your enabled text transforms, your shortcuts, every installed app, and calculator results — ranked in one list by match quality, with aliases still ranking first on an exact hit
-- **New Shortcuts tool**: browse your shortcuts from the launcher (previously hotkey-only), most-used first, with "Add New Shortcut" handing off to Settings → Shortcuts
+- **AI Chat streams its answers** — replies appear token by token instead of landing all at once, with a typing pulse before the first one and a caret while text arrives; Esc (or the stop button) stops a reply and keeps what arrived. The composer carries a model chip you can switch inline, plus a send/stop button
+- **AI Chat conversation switching works** — opening a discussion updates the pane and the sidebar highlight immediately, the message list is reset per conversation, and it lands on the newest message instead of a blank pane left over from the previous scroll position
+- **The tools panel is the launcher's home.** Opening the launcher lands on the tool list, and there is no cross-section search anymore: every tool (Apps, Clipboard, Color Picker, Snippets, Scratchpad, Text Transformer, AI Chat, Shortcuts, Chum) searches only its own contents, and its search field says which. Typing in the tools panel still finds what you want — the tools, your enabled text transforms, your shortcuts, every installed app, and calculator results — ranked in one list by match quality, with aliases still ranking first on an exact hit
+- **Spotlight-style home, if you want it** — Settings → Launcher → "On open" can show just the search field instead of the tools panel; ↓ or Tab reveals the tools, Esc collapses back before closing
+- **New Shortcuts tool**: browse your shortcuts (previously hotkey-only), most-used first, with "Add New Shortcut" handing off to Settings → Shortcuts
 - **Text Transformer: Clear formatting** — strips HTML tags and entities, tabs, runs of spaces, and stacked blank lines from copied text while keeping its paragraph structure
-- **Color Picker**: "Pick Color from Screen" now leads the list instead of sorting below the saved colors
-- Tab and ↓/↑ walk the result list (they no longer open a separate recents view), and the search bar's list button is gone — the tools panel already is that view
-- **Tools panel rows show each tool's own hotkey** next to the ⌘-number badge, so Clipboard/Scratchpad/Color Picker/Text Transformer/AI Chat shortcuts are discoverable without opening Settings
-- **Empty lists say what belongs there** — opening Clipboard with no history is no longer just a bare search bar
+- **Bigger, clearer tool views** — AI Chat and Scratchpad get roomier text, a wider sidebar, a taller editor and conversation area; the chat's model picker lives in the chat header; expanding the chat grows both ways
 - **Clipboard history is much lighter**: screenshots are stored as PNG files beside the history instead of base64 inside it (a few screenshots used to make the file ~16 MB, now kilobytes), so launch no longer spends a beat decoding it and copying never stalls the UI to re-encode it
-- **Faster launcher**: the search index builds on first use instead of on every open, and the panel is prewarmed at launch so the first hotkey press is as quick as the rest
-- **Smoother switch into Scratchpad, AI Chat, and the other tools**: the panel's width and height now animate together in the content, with the window following each frame — previously the width eased, the height jumped, and the window animated on a third clock, so the material lagged, clipped its own corners, and dragged its shadow mid-transition
+- **Faster launcher**: the search index builds on first use instead of on every open, the panel is prewarmed at launch so the first hotkey press is as quick as the rest, and replies' markdown is parsed once per message so opening AI Chat no longer blocks for a beat
+- **Smoother tool switches** — the panel's material belongs to the window now, so a switch is one animation: the window frame eases to the new size while the content fades in, instead of the material, the window and the layout each chasing their own clock. Fixes the jump/clip/stall opening AI Chat and the collapsed panel when switching into Text Transformer, and the panel no longer drifts vertically while switching tools
+- **Darker, quieter launcher** — a near-black panel with a hairline edge, neutral white/ink selection and hover instead of blue, assistant replies full-width instead of grey bubbles, and code blocks with a language label and a copy button
+- **Tool rows show their own hotkey** — Clipboard/Scratchpad/Color Picker/Text Transformer/AI Chat shortcuts appear left of the ⌘-number badge, which now lines up in one column
+- **The Chum tool lists app-level actions only** — Settings, Clipboard History, Check for Updates and Quit; "Pick Color from Screen", "Add New Snippet" and "Add New Shortcut" were duplicates of rows that already lead their own tools
+- **Color Picker**: "Pick Color from Screen" now leads the list instead of sorting below the saved colors
+- **Empty lists say what belongs there** — opening Clipboard with no history is no longer just a bare search bar
+- **The launcher remembers where you were** — closing it while in AI Chat or the Scratchpad reopens there; lookup tools still open on the tools panel, and stepping back with Esc clears the memory
+- Tab and ↓/↑ walk the result list, and Esc steps back through the launcher (tool → tools panel → close)
 
 ## v1.0.1 — Reliability, aliases, blue (Oct 30, 2026)
 
