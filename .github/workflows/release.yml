@@ -60,8 +60,20 @@ jobs:
       - name: Build DMG
         run: Scripts/make_dmg.sh
 
+      # The release body is the CHANGELOG section for this tag (commit titles
+      # make poor release notes); fall back to a pointer when it's missing.
+      - name: Extract release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v marker="## v${version} " 'index($0, marker) == 1 { flag = 1; next } flag && /^## / { exit } flag' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "See CHANGELOG.md for the notes of ${GITHUB_REF_NAME}." > release-notes.md
+          fi
+          echo "--- release notes ---"
+          cat release-notes.md
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           files: dist/*.dmg
-          generate_release_notes: true
