@@ -23,7 +23,9 @@ struct LauncherView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if viewModel.selectedCategory == .textTransformer {
+            if viewModel.quickAI != nil {
+                quickAITool
+            } else if viewModel.selectedCategory == .textTransformer {
                 transformerTool
             } else if viewModel.selectedCategory == .aiChat {
                 aiChatTool
@@ -847,6 +849,83 @@ struct LauncherView: View {
         .help(viewModel.chatSending ? "Stop (esc)" : "Send (Return) · newline: ⇧Return")
     }
 
+    /// Raycast-style Quick AI: the typed prompt and its streamed answer in the
+    /// launcher panel, with no discussion created (⌘↵ promotes it into AI
+    /// Chat, ↵ copies, Esc goes back to the search).
+    private var quickAITool: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                Text(viewModel.quickAI?.question ?? "")
+                    .font(.system(size: 14, weight: .medium))
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                Text(ChatService.displayModel)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.secondary.opacity(0.10)))
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            ScrollView {
+                quickAIAnswer
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+            }
+            .frame(minHeight: 110, maxHeight: 380)
+
+            Divider()
+
+            HStack(spacing: 14) {
+                Text("⌘↵ Open in Chat")
+                Text("↵ Copy")
+                Spacer()
+                Text("esc Back")
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(.tertiary)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+        }
+    }
+
+    @ViewBuilder private var quickAIAnswer: some View {
+        if let error = viewModel.quickAI?.error {
+            Text(error)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.red)
+        } else if let answer = viewModel.quickAI?.answer, !answer.isEmpty {
+            if viewModel.quickAI?.isStreaming == true {
+                HStack(alignment: .bottom, spacing: 3) {
+                    Text(answer)
+                        .font(.system(size: 14.5))
+                        .textSelection(.enabled)
+                    StreamingCaret()
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(ChatMarkdownCache.blocks(forText: answer).enumerated()), id: \.offset) { _, block in
+                        ChatMarkdownBlock(block: block)
+                    }
+                }
+                .font(.system(size: 14.5))
+                .textSelection(.enabled)
+            }
+        } else {
+            TypingDots()
+        }
+    }
+
     private var transformerTool: some View {
         VStack(spacing: 0) {
             switch viewModel.transformerState {
@@ -1084,9 +1163,16 @@ enum ChatMarkdownCache {
     private static let limit = 200
 
     static func blocks(for message: ChatMessage) -> [ChatMarkdown.Block] {
-        let key = "\(message.id.uuidString)-\(message.text.count)-\(message.text.hashValue)"
+        blocks(forText: message.text, key: "\(message.id.uuidString)-\(message.text.count)-\(message.text.hashValue)")
+    }
+
+    static func blocks(forText text: String) -> [ChatMarkdown.Block] {
+        blocks(forText: text, key: "text-\(text.count)-\(text.hashValue)")
+    }
+
+    private static func blocks(forText text: String, key: String) -> [ChatMarkdown.Block] {
         if let cached = cache[key] { return cached }
-        let blocks = ChatMarkdown.blocks(from: message.text)
+        let blocks = ChatMarkdown.blocks(from: text)
         cache[key] = blocks
         order.append(key)
         if order.count > limit {

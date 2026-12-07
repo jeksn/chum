@@ -46,6 +46,11 @@ final class LauncherController: NSObject, NSWindowDelegate {
         let chatInput: String
         let chatError: String?
         let optionsOpen: Bool
+        /// Quick AI replaces the list without touching the sections or the
+        /// row count, and its answer grows as it streams — both must be part
+        /// of the signature or the panel never resizes for it.
+        let quickAIQuestion: String?
+        let quickAIAnswerLength: Int
     }
 
     override private init() {
@@ -311,6 +316,10 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func handleEscape() {
+        if viewModel.quickAI != nil {
+            viewModel.dismissQuickAI()
+            return
+        }
         if viewModel.selectedCategory != .all {
             // From a tool or category, back to the All search.
             viewModel.selectCategory(.all)
@@ -318,6 +327,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
             // A typed search: clear it back to the main (empty or tools)
             // view — not straight out of the launcher.
             viewModel.query = ""
+        } else if viewModel.collapseToolsPanelOnEscape() {
+            // Spotlight-style home: panel → bare field first, close second.
         } else {
             // Empty search: close immediately.
             close()
@@ -463,6 +474,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
             HUD.show("Copied")
         case .toolEntry(let category, _):
             viewModel.selectCategory(category)
+        case .quickAI(let prompt):
+            // Stay in the panel: the answer streams into the launcher itself.
+            viewModel.askAI(prompt)
         }
     }
 
@@ -540,7 +554,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
             chatExpanded: viewModel.chatExpanded,
             chatInput: viewModel.chatInput,
             chatError: viewModel.chatError,
-            optionsOpen: viewModel.optionsItemID != nil
+            optionsOpen: viewModel.optionsItemID != nil,
+            quickAIQuestion: viewModel.quickAI?.question,
+            quickAIAnswerLength: viewModel.quickAI?.answer.count ?? 0
         )
         if signature == lastLayoutSignature, lastTargetFrame != nil { return false }
 
@@ -590,6 +606,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// their content.
     private func clampContentHeight(_ height: CGFloat) -> CGFloat {
         let unbounded = viewModel.chatExpanded
+            || viewModel.quickAI != nil
             || viewModel.selectedCategory == .scratchpad
             || viewModel.selectedCategory == .aiChat
         var height = min(height, unbounded ? .greatestFiniteMagnitude : 440)
@@ -678,6 +695,38 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 // equivalent of the right-click context menu.
                 if event.keyCode == 40 {
                     self.showOptionsForSelectedItem()
+                    return nil
+                }
+            }
+
+            // Quick AI: the answer is live in the panel. Esc backs out, Return
+            // copies, Cmd+Return keeps it as a discussion. Typing is swallowed
+            // (there is no field on screen; Esc returns to the search first).
+            if self.viewModel.quickAI != nil {
+                switch event.keyCode {
+                case 53:
+                    self.viewModel.dismissQuickAI()
+                    return nil
+                case 36, 76:
+                    if event.modifierFlags.contains(.command) {
+                        self.viewModel.openQuickAIInChat()
+                    } else if self.viewModel.copyQuickAIAnswer() {
+                        HUD.show("Copied")
+                        self.close()
+                    }
+                    return nil
+                default:
+                    return event.modifierFlags.contains(.command) ? event : nil
+                }
+            }
+
+            // Cmd+Return in the search runs the typed query as Quick AI.
+            if (event.keyCode == 36 || event.keyCode == 76),
+               event.modifierFlags.contains(.command),
+               self.viewModel.selectedCategory == .all {
+                let query = self.viewModel.query.trimmingCharacters(in: .whitespaces)
+                if !query.isEmpty {
+                    self.viewModel.askAI(query)
                     return nil
                 }
             }

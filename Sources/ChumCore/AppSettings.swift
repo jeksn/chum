@@ -16,6 +16,32 @@ public enum AppSettings {
     public static let snippetsEnabledKey = "snippetsEnabled"
     public static let hyperKeyEnabledKey = "hyperKeyEnabled"
     public static let hyperSymbolKey = "hyperSymbol"
+    public static let launcherHomeStyleKey = "launcherHomeStyle"
+
+    /// What a plain launcher open shows: the tools panel (the home view) or
+    /// just a Spotlight-style search bar that lists results as you type.
+    public enum LauncherHomeStyle: String, CaseIterable, Identifiable, Sendable {
+        case toolsPanel
+        case searchBar
+
+        public var id: String { rawValue }
+
+        public var label: String {
+            switch self {
+            case .toolsPanel: return "Tools panel"
+            case .searchBar: return "Search bar"
+            }
+        }
+    }
+
+    public static var launcherHomeStyle: LauncherHomeStyle {
+        LauncherHomeStyle(rawValue: UserDefaults.standard.string(forKey: launcherHomeStyleKey) ?? "") ?? .toolsPanel
+    }
+
+    public static func setLauncherHomeStyle(_ style: LauncherHomeStyle) {
+        UserDefaults.standard.set(style.rawValue, forKey: launcherHomeStyleKey)
+    }
+
     public static let launcherSlightTransparencyKey = "launcherSlightTransparency"
     public static let launcherClipboardTabKey = "launcherClipboardTab"
     public static let launcherSnippetsTabKey = "launcherSnippetsTab"

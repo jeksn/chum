@@ -77,13 +77,22 @@ struct GeneralSettingsView: View {
 
             Section {
                 HotkeyRecorderView("Launcher:", name: HotkeyManager.openLauncher)
+                Picker("On open", selection: Binding(
+                    get: { AppSettings.launcherHomeStyle },
+                    set: { AppSettings.setLauncherHomeStyle($0) }
+                )) {
+                    ForEach(AppSettings.LauncherHomeStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
                 Toggle("Slight transparency", isOn: $slightTransparency)
                 Toggle("Show Clipboard tab", isOn: $showClipboardTab)
                 Toggle("Show Snippets tab", isOn: $showSnippetsTab)
             } header: {
                 Text("Launcher")
             } footer: {
-                Text("Press this shortcut anywhere to open the Launcher. It opens as a bare search bar; press ↓, Tab, or the list button for the tools/favorites/recent activity view. Slight transparency keeps a subtle translucency (85%); turn it off for a fully opaque panel. The Clipboard tab shows full clipboard history; the Snippets tab shows available text snippets.")
+                Text("Press this shortcut anywhere to open the Launcher. “Tools panel” opens on the tool list; “Search bar” opens as a bare Spotlight-style field and lists results as you type — press ↓ or Tab to reveal the tools panel. Slight transparency keeps a subtle translucency (85%); turn it off for a fully opaque panel. The Clipboard tab shows full clipboard history; the Snippets tab shows available text snippets.")
             }
 
             Section {

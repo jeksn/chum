@@ -10,8 +10,10 @@ This file is meant to live alongside the project and can be referenced from a la
 
 ## AI chat (next up, after v1.1.0)
 
-Shipped in v1.1.0: streaming replies (SSE for OpenAI-compatible, Anthropic, Google)
-and a proper composer with a model chip + stop button. The rest, in rough order:
+Shipped: streaming replies (SSE for OpenAI-compatible, Anthropic, Google), a composer
+with a model chip + stop button, and **Quick AI** (⌘↩ in the launcher streams an answer
+into the panel; ⌘↩ again continues in AI Chat). Also shipped: the Spotlight-style
+"On open: search bar" home. The rest, in rough order:
 
 - **Prompt library ("Prompts, your way")** — `AIPrompt` in Core (id, name,
   instruction, `kind`, enabled + order, mirroring `AppSettings.orderedTransforms`).

@@ -90,6 +90,9 @@ enum LauncherItem: Identifiable {
     case toolEntry(LauncherViewModel.Category, number: Int)
     case transformEntry(TextTransform)
     case calculatorResult(title: String, subtitle: String, valueToCopy: String)
+    /// Raycast-style "Ask AI": sends the typed query to the model and streams
+    /// the answer in the launcher itself. It is a suggestion row, never stored.
+    case quickAI(prompt: String)
 
     var id: String {
         switch self {
@@ -109,6 +112,8 @@ enum LauncherItem: Identifiable {
             return "transform.\(transform.rawValue)"
         case .calculatorResult:
             return "calculator"
+        case .quickAI:
+            return "quickAI"
         }
     }
 
@@ -134,6 +139,8 @@ enum LauncherItem: Identifiable {
             return transform.name
         case .calculatorResult(let title, _, _):
             return title
+        case .quickAI:
+            return "Ask AI"
         }
     }
 
@@ -141,7 +148,7 @@ enum LauncherItem: Identifiable {
         switch self {
         case .command(_, let name), .appShortcut(_, let name), .installedApp(_, let name):
             return name
-        case .launcherAction, .clipboardEntry, .snippetEntry, .colorEntry, .toolEntry, .transformEntry, .calculatorResult:
+        case .launcherAction, .clipboardEntry, .snippetEntry, .colorEntry, .toolEntry, .transformEntry, .calculatorResult, .quickAI:
             return nil
         }
     }
@@ -176,6 +183,8 @@ enum LauncherItem: Identifiable {
             return "textformat"
         case .calculatorResult:
             return "plus.forwardslash.minus"
+        case .quickAI:
+            return "sparkles"
         }
     }
 
@@ -187,7 +196,7 @@ enum LauncherItem: Identifiable {
             return LauncherIconCache.clipboardImage(for: item)
         case .colorEntry(let color):
             return LauncherIconCache.colorSwatch(for: color)
-        case .command, .appShortcut, .launcherAction, .snippetEntry, .toolEntry, .transformEntry, .calculatorResult:
+        case .command, .appShortcut, .launcherAction, .snippetEntry, .toolEntry, .transformEntry, .calculatorResult, .quickAI:
             return nil
         }
     }
@@ -223,6 +232,8 @@ enum LauncherItem: Identifiable {
             return "Text Transforms"
         case .calculatorResult:
             return "Calculator"
+        case .quickAI:
+            return "Chum"
         }
     }
 
@@ -246,6 +257,8 @@ enum LauncherItem: Identifiable {
             return "Transform the selected text"
         case .calculatorResult(_, let subtitle, _):
             return subtitle
+        case .quickAI(let prompt):
+            return "Prompt: \(prompt) · ⌘↵"
         default:
             return nil
         }
@@ -368,6 +381,19 @@ final class LauncherViewModel: ObservableObject {
         case .all, .scratchpad, .textTransformer, .aiChat, .chum:
             return nil
         }
+    }
+
+    /// In the Spotlight-style home (Settings → Launcher → On open → Search
+    /// bar) the panel starts as a bare field; ↓/Tab reveals the tools panel.
+    /// Always true while the tools-panel home is selected.
+    @Published var showsToolsPanel = false {
+        // The home list is derived from this flag, so revealing/collapsing the
+        // panel has to recompute the rows (the controller then resizes).
+        didSet { updateResults() }
+    }
+
+    var usesSearchBarHome: Bool {
+        AppSettings.launcherHomeStyle == .searchBar
     }
 
     @Published var selectedCategory: Category = .all {
@@ -621,6 +647,7 @@ final class LauncherViewModel: ObservableObject {
     }
 
     func reset() {
+        showsToolsPanel = false
         selectedCategory = .all
         optionsItemID = nil
         query = ""
@@ -741,6 +768,74 @@ final class LauncherViewModel: ObservableObject {
         focusToken = UUID()
     }
 
+    // MARK: - Quick AI
+
+    /// Inline "Ask AI" state: the launcher shows the question and streams the
+    /// answer in place (Raycast's Quick AI). No discussion is created — "Open
+    /// in Chat" promotes it into one.
+    struct QuickAIState {
+        var question: String
+        var answer: String = ""
+        var isStreaming = true
+        var error: String?
+    }
+
+    @Published var quickAI: QuickAIState?
+    private var quickAITask: Task<Void, Never>?
+
+    func askAI(_ prompt: String) {
+        let question = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        quickAITask?.cancel()
+        quickAI = QuickAIState(question: question)
+        chatError = nil
+        let messages = [ChatMessage(role: .user, text: question)]
+        quickAITask = Task { @MainActor in
+            do {
+                for try await delta in ChatService.stream(messages: messages) {
+                    guard quickAI != nil else { break }
+                    quickAI?.answer += delta
+                }
+                quickAI?.isStreaming = false
+            } catch is CancellationError {
+                quickAI?.isStreaming = false
+            } catch {
+                quickAI?.error = error.localizedDescription
+                quickAI?.isStreaming = false
+            }
+        }
+    }
+
+    func dismissQuickAI() {
+        quickAITask?.cancel()
+        quickAITask = nil
+        quickAI = nil
+    }
+
+    /// Return in Quick AI: copies the answer. False when there is nothing yet.
+    @discardableResult
+    func copyQuickAIAnswer() -> Bool {
+        guard let answer = quickAI?.answer, !answer.isEmpty else { return false }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(answer, forType: .string)
+        return true
+    }
+
+    /// ⌘Return in Quick AI: keeps the exchange as a real discussion.
+    func openQuickAIInChat() {
+        guard let quick = quickAI else { return }
+        quickAITask?.cancel()
+        quickAITask = nil
+        ChatStore.shared.newDiscussion()
+        ChatStore.shared.appendToCurrent(ChatMessage(role: .user, text: quick.question))
+        if !quick.answer.isEmpty {
+            ChatStore.shared.appendToCurrent(ChatMessage(role: .assistant, text: quick.answer))
+        }
+        quickAI = nil
+        selectCategory(.aiChat)
+    }
+
     // MARK: - Text Transformer
 
     /// Entering the tool clears state and starts capturing the frontmost
@@ -776,7 +871,7 @@ final class LauncherViewModel: ObservableObject {
 
     func isFavoritable(_ item: LauncherItem) -> Bool {
         switch item {
-        case .calculatorResult, .clipboardEntry, .colorEntry, .toolEntry, .transformEntry:
+        case .calculatorResult, .clipboardEntry, .colorEntry, .toolEntry, .transformEntry, .quickAI:
             return false
         default:
             return true
@@ -808,6 +903,13 @@ final class LauncherViewModel: ObservableObject {
         // other category searches its own contents only.
         if selectedCategory == .all {
             if trimmed.isEmpty {
+                // Spotlight-style home: nothing but the search bar until the
+                // user types (or asks for the tools panel with ↓/Tab).
+                if usesSearchBarHome, !showsToolsPanel {
+                    sections = []
+                    filtered = []
+                    return
+                }
                 // The home list proper: the tool rows, in `toolCases` order.
                 sections = Self.makeSections(from: Self.toolEntries())
                 filtered = sections.flatMap { $0.items }
@@ -831,6 +933,9 @@ final class LauncherViewModel: ObservableObject {
                     valueToCopy: calc.clipboardValue
                 ), at: 0)
             }
+            // Raycast-style "Ask AI": a suggestion at the end of the list (and
+            // the only row when nothing matches). ⌘↵ sends the query too.
+            ranked.append(.quickAI(prompt: trimmed))
             // One flat section, so the score order survives. `makeSections`
             // would re-group by `sectionOrder`, whose "Tools" entry outranks
             // "Applications" — that would put every tool row back above every
@@ -1091,8 +1196,29 @@ final class LauncherViewModel: ObservableObject {
 
     func moveSelection(_ delta: Int) {
         let count = filtered.count
-        guard count > 0 else { return }
+        guard count > 0 else {
+            // ↓/Tab on the bare search bar reveals the tools panel.
+            if delta > 0 { revealToolsPanel() }
+            return
+        }
         selectedIndex = (selectedIndex + delta + count) % count
+    }
+
+    /// Reveals the tools panel from the Spotlight-style bare search bar.
+    func revealToolsPanel() {
+        guard selectedCategory == .all,
+              query.trimmingCharacters(in: .whitespaces).isEmpty,
+              !showsToolsPanel else { return }
+        showsToolsPanel = true
+    }
+
+    /// Esc in the Spotlight-style home collapses the tools panel back to the
+    /// bare field before anything else; returns false when there is nothing to
+    /// collapse.
+    func collapseToolsPanelOnEscape() -> Bool {
+        guard usesSearchBarHome, showsToolsPanel else { return false }
+        showsToolsPanel = false
+        return true
     }
 
     func selectedItem() -> LauncherItem? {
